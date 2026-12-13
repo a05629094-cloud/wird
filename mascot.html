@@ -67,14 +67,26 @@ scene.add(key, fill, rim, amb);
 
 let model = null;
 
-new GLTFLoader().load('mascot6.glb', (gltf) => {
+const loader = new GLTFLoader();
+
+async function loadModel() {
+  const res = await fetch('mascot6.glb.b64', { cache: 'no-store' });
+  if (!res.ok) throw new Error('model fetch ' + res.status);
+  const b64 = (await res.text()).replace(/\s+/g, '');
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return await loader.parseAsync(buf.buffer, '');
+}
+
+loadModel().then((gltf) => {
   model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
   const centre = box.getCenter(new THREE.Vector3());
   model.position.sub(centre);
   scene.add(model);
   hint.innerHTML = 'اسحب بإصبعك للفّ الموديل · <b>معلّق</b>';
-}, undefined, () => {
+}).catch(() => {
   hint.textContent = 'تعذّر تحميل الموديل';
 });
 
