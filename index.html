@@ -2167,6 +2167,14 @@ initApp(document.getElementById("root"));
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  var swHadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!swHadController) return;
+    var swLast = Number(sessionStorage.getItem('wird.swReloadAt') || 0);
+    if (Date.now() - swLast < 10000) return;
+    sessionStorage.setItem('wird.swReloadAt', String(Date.now()));
+    location.reload();
+  });
 }
 </script>
 </body>
