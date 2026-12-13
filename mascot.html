@@ -4,19 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F7F4EC">
-<title>معلّق · موديل 3D</title>
+<title>أنا أصلان، وده شكلي.</title>
+<meta name="description" content="اسحب بإصبعك وشوفه من أي ناحية.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="أصلان">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="أنا أصلان، وده شكلي.">
+<meta property="og:description" content="اسحب بإصبعك وشوفه من أي ناحية.">
+<meta property="og:url" content="https://a05629094-cloud.github.io/wird/mascot.html">
+<meta property="og:image" content="https://a05629094-cloud.github.io/wird/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="أصلان على خلفية كريمية">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="أنا أصلان، وده شكلي.">
+<meta name="twitter:description" content="اسحب بإصبعك وشوفه من أي ناحية.">
+<meta name="twitter:image" content="https://a05629094-cloud.github.io/wird/og-image.png">
 <style>
   html,body{margin:0;height:100%;background:#F7F4EC;overflow:hidden;-webkit-tap-highlight-color:transparent}
   canvas{display:block;touch-action:none}
-  #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);
-        text-align:center;pointer-events:none;transition:opacity .9s ease;opacity:1;
-        font:400 15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Arabic",system-ui,sans-serif;
-        color:#AF9F92;letter-spacing:.2px}
-  #hint b{font-weight:600;color:#8d7f74}
+  header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 26px) 22px 0;
+         text-align:center;pointer-events:none;
+         font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Arabic",system-ui,sans-serif}
+  h1{margin:0;font-size:clamp(26px,7vw,40px);font-weight:600;letter-spacing:-.2px;color:#14232B}
 </style>
 </head>
 <body>
-<div id="hint">اسحب بإصبعك للفّ الموديل</div>
+<header>
+  <h1>أنا أصلان، وده شكلي.</h1>
+</header>
 <script type="importmap">
 {
   "imports": {
@@ -30,47 +47,43 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const hint = document.getElementById('hint');
-
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
+renderer.toneMappingExposure = 1.15;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xF7F4EC);
 
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 1, 6000);
-camera.position.set(0, 90, 1280);
+camera.position.set(0, 60, 1320);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, -10, 0);
+controls.target.set(0, -30, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.enablePan = false;
-controls.minDistance = 620;
+controls.minDistance = 640;
 controls.maxDistance = 2400;
 controls.minPolarAngle = Math.PI * 0.16;
 controls.maxPolarAngle = Math.PI * 0.84;
 controls.autoRotate = true;
-controls.autoRotateSpeed = 1.4;
+controls.autoRotateSpeed = 1.3;
 controls.rotateSpeed = 0.9;
 
-const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(-520, 760, 900);
-const fill = new THREE.DirectionalLight(0xffffff, 0.85); fill.position.set(760, 120, 460);
-const rim = new THREE.DirectionalLight(0xffffff, 0.75); rim.position.set(80, -260, -900);
-const amb = new THREE.HemisphereLight(0xffffff, 0xcfc8b9, 0.6);
+const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(-520, 760, 900);
+const fill = new THREE.DirectionalLight(0xffffff, 0.9); fill.position.set(760, 120, 460);
+const rim = new THREE.DirectionalLight(0xffffff, 0.8); rim.position.set(80, -260, -900);
+const amb = new THREE.HemisphereLight(0xffffff, 0xcfc8b9, 0.65);
 scene.add(key, fill, rim, amb);
-
-let model = null;
 
 const loader = new GLTFLoader();
 
 async function loadModel() {
-  const res = await fetch('mascot6.glb.b64', { cache: 'no-store' });
+  const res = await fetch('mascot6.glb.b64?v=2', { cache: 'no-store' });
   if (!res.ok) throw new Error('model fetch ' + res.status);
   const b64 = (await res.text()).replace(/\s+/g, '');
   const bin = atob(b64);
@@ -80,14 +93,12 @@ async function loadModel() {
 }
 
 loadModel().then((gltf) => {
-  model = gltf.scene;
+  const model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
-  const centre = box.getCenter(new THREE.Vector3());
-  model.position.sub(centre);
+  model.position.sub(box.getCenter(new THREE.Vector3()));
   scene.add(model);
-  hint.innerHTML = 'اسحب بإصبعك للفّ الموديل · <b>معلّق</b>';
 }).catch(() => {
-  hint.textContent = 'تعذّر تحميل الموديل';
+  document.querySelector('h1').textContent = 'معلش، الموديل مش راضي يفتح.';
 });
 
 window.addEventListener('resize', () => {
@@ -100,8 +111,6 @@ renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
 });
-
-setTimeout(() => { hint.style.opacity = '0.55'; }, 7000);
 </script>
 </body>
 </html>
