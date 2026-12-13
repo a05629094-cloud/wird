@@ -209,9 +209,9 @@ const WIRD_CSS = `
 .wird-note{font-size:12.5px;color:var(--muted);text-align:center;margin:4px 0 0;}
 
 @media (max-width:380px){
-  .wird-counter{width:min(46cqw,190px);height:min(46cqw,190px);}
-  .wird-beads{--box:min(46cqw,190px);}
-  .wird-num{font-size:clamp(42px,11.5cqw,56px);}
+  .wird-counter{width:min(43cqw,182px);height:min(43cqw,182px);}
+  .wird-beads{--box:min(43cqw,182px);}
+  .wird-num{font-size:clamp(40px,11cqw,54px);}
 }
 @media (prefers-reduced-motion: reduce){
   .wird-beads{transition:none;}
@@ -382,6 +382,51 @@ const WIRD_CSS = `
 @media (prefers-reduced-motion: reduce){
   .wird-sheet.is-modal{animation:none;}
 }
+
+
+/* ---------- السلسلة والورد اليومي والختمة ---------- */
+.wird-streak{font-size:11.5px;color:var(--muted);text-align:center;padding:0 4px 6px;letter-spacing:.1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.wird-streak[hidden]{display:none;}
+.wird-daily{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:11px 14px 4px;margin:0 0 12px;box-shadow:var(--shadow);}
+.wd-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:7px;}
+.wd-title{font-size:13px;font-weight:700;color:var(--ink);}
+.wd-sub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.wd-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);}
+.wd-check{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);
+  background:var(--surface2);position:relative;transition:background .18s ease,border-color .18s ease;}
+.wd-check.is-on{background:var(--accent);border-color:var(--accent);}
+.wd-check.is-on::after{content:"";position:absolute;left:50%;top:46%;width:6px;height:10px;
+  border:solid var(--on-accent);border-width:0 2px 2px 0;transform:translate(-50%,-50%) rotate(45deg);}
+.wd-name{flex:1 1 auto;min-width:0;text-align:right;font-size:14px;color:var(--ink);background:none;padding:4px 0;}
+.wd-open{flex:0 0 auto;font-size:11.5px;color:var(--muted);padding:6px 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--surface2);}
+.wird-khatma{margin:0 0 10px;}
+.wk-strip{display:flex;align-items:center;gap:10px;width:100%;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r);padding:9px 14px;box-shadow:var(--shadow);text-align:right;}
+.wk-label{font-size:12.5px;font-weight:700;color:var(--ink);flex:0 0 auto;}
+.wk-bar{flex:1 1 auto;height:6px;border-radius:999px;background:var(--surface2);overflow:hidden;min-width:30px;}
+.wk-bar i{display:block;height:100%;background:var(--accent);border-radius:999px;}
+.wk-pct{font-size:12px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;flex:0 0 auto;}
+.wk-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;
+  box-shadow:var(--shadow);margin-top:8px;}
+.wk-note{font-size:11.5px;color:var(--muted);margin:0 2px 9px;line-height:1.8;}
+.wk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.wk-cell{background:var(--surface2);border-radius:var(--r-sm);padding:9px 11px;}
+.wk-cell b{display:block;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);}
+.wk-cell span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;}
+.wk-foot{display:flex;gap:8px;margin-top:10px;}
+.wk-foot button{flex:1;padding:9px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--surface2);font-size:11.5px;font-weight:600;color:var(--muted);}
+.wk-plan{display:flex;gap:8px;margin:0 0 12px;}
+.wk-plan button{flex:1;padding:11px 6px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--surface2);font-size:13px;font-weight:600;color:var(--muted);}
+.wk-plan button.is-on{border-color:var(--accent);background:var(--soft);color:var(--accent);font-weight:700;}
+.kd-title{font-size:20px;font-weight:700;text-align:center;color:var(--ink);margin:12px 0 0;}
+.kd-body{font-size:18px;margin-top:8px;}
+.kd-virtue{margin-top:16px;}
+.kd-attrib{font-size:11.5px;color:var(--muted);text-align:center;margin:3px 0 0;}
 
 /* ---------- التنبيه ---------- */
 .wird-toast{position:absolute;inset-inline:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:30;
@@ -639,7 +684,8 @@ function initApp(root, options) {
     counts: {}, totals: {}, rounds: {}, theme: "auto", cat: "sabah", sabhaStyle: "wood",
     cityId: "cairo", geoCity: null, method: "egypt", asr: 1,
     adhkarCh: null, adhkarQ: "", quranSurah: 0, quranSize: 22, bookmark: null, userName: "",
-    quranMode: "page", quranPage: 1, quranBookmark: null
+    quranMode: "page", quranPage: 1, quranBookmark: null,
+    streak: {}, streakBest: 0, daily: null, khatma: null, khatmaOpen: false, khatmaDone: false
   };
   let state = Object.assign({}, DEFAULT_STATE, store.get() || {});
   if (!ALL[state.activeId]) state.activeId = "subhan";
@@ -656,6 +702,7 @@ function initApp(root, options) {
       '<main class="wird-main" id="wird-main">' +
         '<section class="wird-view" id="view-sabha">' +
           '<div class="wird-greet" id="greet" hidden></div>' +
+          '<div class="wird-streak" id="streak" hidden></div>' +
           '<div class="wird-dhikr">' +
             '<div class="wird-dhikr-text" id="dhikr-text" data-act="expand"></div>' +
             '<button class="wird-more" type="button" data-act="expand" id="more" hidden>عرض النص كاملًا</button>' +
@@ -711,10 +758,12 @@ function initApp(root, options) {
           '</div>' +
         '</section>' +
         '<section class="wird-view" id="view-adhkar" hidden>' +
+          '<div id="daily-body"></div>' +
           '<div class="wird-search"><input id="adhkar-q" type="search" placeholder="ابحث في الأذكار…" aria-label="بحث" /></div>' +
           '<div id="adhkar-body"></div>' +
         '</section>' +
         '<section class="wird-view" id="view-quran" hidden>' +
+          '<div id="khatma-body"></div>' +
           '<div id="quran-body"></div>' +
         '</section>' +
       '</main>' +
@@ -747,7 +796,8 @@ function initApp(root, options) {
     sheetWrap: $("sheet-wrap"), sheetBody: $("sheet-body"),
     sheet: root.querySelector(".wird-sheet"),
     toast: $("toast"), toastMsg: $("toast-msg"), toastAct: $("toast-act"),
-    main: $("wird-main"), greet: $("greet")
+    main: $("wird-main"), greet: $("greet"), streak: $("streak"),
+    dailyBody: $("daily-body"), khatmaBody: $("khatma-body")
   };
 
   /* ---------- المظهر ---------- */
@@ -837,6 +887,317 @@ function initApp(root, options) {
       setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
     }, true);
     els.sheetWrap.dataset.lock = prefilled ? "" : "1";
+  }
+
+  /* ---------- الأيام والسلسلة ---------- */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function keyUTC(k) { const p = String(k).split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function daysBetween(a, b) { return Math.round((keyUTC(b) - keyUTC(a)) / 86400000); }
+
+  function streakMap() {
+    if (!state.streak || typeof state.streak !== "object") state.streak = {};
+    return state.streak;
+  }
+  function bestStreak() {
+    const ks = Object.keys(streakMap()).sort();
+    let best = 0, run = 0, prev = null;
+    for (let i = 0; i < ks.length; i++) {
+      run = prev && daysBetween(prev, ks[i]) === 1 ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = ks[i];
+    }
+    return best;
+  }
+  function currentStreak() {
+    const st = streakMap();
+    let k = dayKey();
+    if (!st[k]) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      if (!st[dayKey(y)]) return 0;
+      k = dayKey(y);
+    }
+    let n = 0, guard = 0;
+    while (st[k] && guard++ < 5000) {
+      n++;
+      const p = k.split("-");
+      const d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      d.setUTCDate(d.getUTCDate() - 1);
+      k = d.toISOString().slice(0, 10);
+    }
+    return n;
+  }
+  function daysWord(n) {
+    if (n === 1) return "يوم واحد";
+    if (n === 2) return "يومان";
+    if (n >= 3 && n <= 10) return fmt(n) + " أيام";
+    return fmt(n) + " يومًا";
+  }
+  function markActive() {
+    const st = streakMap();
+    const k = dayKey();
+    if (st[k]) return;
+    st[k] = 1;
+    const ks = Object.keys(st).sort();
+    if (ks.length > 420) ks.slice(0, ks.length - 420).forEach(function (x) { delete st[x]; });
+    state.streakBest = Math.max(state.streakBest || 0, bestStreak());
+    paintStreak();
+  }
+  function paintStreak() {
+    const n = currentStreak();
+    const b = Math.max(bestStreak(), state.streakBest || 0);
+    if (!n) { els.streak.hidden = true; els.streak.textContent = ""; return; }
+    els.streak.hidden = false;
+    els.streak.textContent = "سلسلة " + daysWord(n) + (b > n ? " · أفضل " + fmt(b) : "");
+  }
+
+  /* ---------- الورد اليومي ---------- */
+  const DAILY_ROWS = [
+    { k: "m", name: "صباح", ch: 27 },
+    { k: "e", name: "مساء", ch: 27 },
+    { k: "p", name: "بعد الصلاة", ch: 25 }
+  ];
+  function dailyState() {
+    const k = dayKey();
+    if (!state.daily || typeof state.daily !== "object" || state.daily.d !== k) {
+      state.daily = { d: k, m: false, e: false, p: false };
+    }
+    return state.daily;
+  }
+  function renderDaily() {
+    const body = els.dailyBody;
+    if (!body) return;
+    body.innerHTML = "";
+    if ((state.adhkarQ || "").trim() || state.adhkarCh) return;
+    const d = dailyState();
+    const card = document.createElement("div");
+    card.className = "wird-daily";
+    const head = document.createElement("div");
+    head.className = "wd-head";
+    const t = document.createElement("span");
+    t.className = "wd-title";
+    t.textContent = "ورد اليوم";
+    const sub = document.createElement("span");
+    sub.className = "wd-sub";
+    sub.textContent = ((d.m ? 1 : 0) + (d.e ? 1 : 0) + (d.p ? 1 : 0)) + " من 3";
+    head.appendChild(t); head.appendChild(sub);
+    card.appendChild(head);
+    DAILY_ROWS.forEach(function (r) {
+      const row = document.createElement("div");
+      row.className = "wd-row";
+      const ck = document.createElement("button");
+      ck.type = "button";
+      ck.className = "wd-check" + (d[r.k] ? " is-on" : "");
+      ck.setAttribute("data-act", "daily-tick");
+      ck.setAttribute("data-k", r.k);
+      ck.setAttribute("aria-pressed", d[r.k] ? "true" : "false");
+      ck.setAttribute("aria-label", r.name);
+      const nm = document.createElement("button");
+      nm.type = "button";
+      nm.className = "wd-name";
+      nm.setAttribute("data-act", "daily-open");
+      nm.setAttribute("data-ch", String(r.ch));
+      nm.textContent = r.name;
+      const op = document.createElement("button");
+      op.type = "button";
+      op.className = "wd-open";
+      op.setAttribute("data-act", "daily-open");
+      op.setAttribute("data-ch", String(r.ch));
+      op.textContent = "فتح";
+      row.appendChild(ck); row.appendChild(nm); row.appendChild(op);
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+  }
+
+  /* ---------- الختمة ---------- */
+  const Q_PAGES = 604;
+  function khatmaCur() {
+    const p = (state.bookmark && state.bookmark.p) || state.quranPage || 1;
+    return Math.max(1, Math.min(Q_PAGES, p));
+  }
+  function khatmaStats() {
+    const k = state.khatma;
+    if (!k || !k.days || !k.start) return null;
+    const total = Math.max(1, Q_PAGES - k.start + 1);
+    const cur = khatmaCur();
+    const read = Math.max(0, Math.min(total, cur - k.start + 1));
+    const dayN = Math.max(1, Math.min(k.days, daysBetween(k.date, dayKey()) + 1));
+    const through = Math.min(total, Math.ceil(total * dayN / k.days));
+    return {
+      total: total, read: read, pct: Math.round(read * 100 / total),
+      dayN: dayN, left: Math.max(0, through - read),
+      daysLeft: Math.max(0, k.days - dayN),
+      perDay: Math.ceil(total / k.days), cur: cur, done: read >= total
+    };
+  }
+  function renderKhatma() {
+    const body = els.khatmaBody;
+    if (!body) return;
+    body.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "wird-khatma";
+    const s = khatmaStats();
+    if (!s) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wk-strip";
+      b.setAttribute("data-act", "khatma-plan");
+      b.innerHTML = '<span class="wk-label">الختمة</span>' +
+        '<span class="wk-bar"><i style="width:0%"></i></span><span class="wk-pct">ابدأ</span>';
+      wrap.appendChild(b);
+      body.appendChild(wrap);
+      return;
+    }
+    const strip = document.createElement("button");
+    strip.type = "button";
+    strip.className = "wk-strip";
+    strip.setAttribute("data-act", "khatma-toggle");
+    strip.setAttribute("aria-expanded", state.khatmaOpen ? "true" : "false");
+    strip.innerHTML = '<span class="wk-label">الختمة</span>' +
+      '<span class="wk-bar"><i style="width:' + s.pct + '%"></i></span>' +
+      '<span class="wk-pct">' + s.pct + '%</span>';
+    wrap.appendChild(strip);
+    if (state.khatmaOpen) {
+      const card = document.createElement("div");
+      card.className = "wk-card";
+      const note = document.createElement("p");
+      note.className = "wk-note";
+      note.textContent = "خطة " + fmt(state.khatma.days) + " يومًا · من صفحة " +
+        fmt(state.khatma.start) + " إلى 604";
+      card.appendChild(note);
+      const grid = document.createElement("div");
+      grid.className = "wk-grid";
+      const cell = function (v, l) {
+        const c = document.createElement("div");
+        c.className = "wk-cell";
+        const bb = document.createElement("b");
+        bb.textContent = v;
+        const sp = document.createElement("span");
+        sp.textContent = l;
+        c.appendChild(bb); c.appendChild(sp);
+        return c;
+      };
+      grid.appendChild(cell(fmt(s.read) + " / " + fmt(s.total), "صفحات قرأتها"));
+      grid.appendChild(cell(fmt(s.left), "متبقية اليوم"));
+      grid.appendChild(cell(fmt(s.daysLeft), "أيام متبقية"));
+      grid.appendChild(cell(fmt(s.perDay), "صفحات يوميًا"));
+      card.appendChild(grid);
+      const foot = document.createElement("div");
+      foot.className = "wk-foot";
+      const re = document.createElement("button");
+      re.type = "button";
+      re.setAttribute("data-act", "khatma-reset");
+      re.textContent = "إلغاء الختمة";
+      foot.appendChild(re);
+      card.appendChild(foot);
+      wrap.appendChild(card);
+    }
+    body.appendChild(wrap);
+  }
+  function maybeKhatmaDone() {
+    const s = khatmaStats();
+    if (!s || !s.done || state.khatmaDone) return;
+    state.khatmaDone = true;
+    save();
+    setTimeout(openKhatmaDone, 420);
+  }
+  function openKhatmaPlan() {
+    const ribbon = (state.quranBookmark && state.quranBookmark.p) || null;
+    const last = (state.bookmark && state.bookmark.p) || null;
+    const s = khatmaStats();
+    const fresh = !!(s && s.done);
+    const guess = fresh ? 1 : (ribbon || last || khatmaCur());
+    const note = fresh ? "ختمة جديدة من أول المصحف — يمكنك تغيير صفحة البداية."
+      : ribbon ? "صفحة البداية من علامتك في المصحف — يمكنك تغييرها."
+      : last ? "صفحة البداية هي آخر صفحة وصلت إليها — يمكنك تغييرها."
+      : "صفحة البداية هي الصفحة التي أنت عليها الآن — يمكنك تغييرها.";
+    const html = "<h2>ختمة جديدة</h2>" +
+      '<p class="wird-note">اختر المدة، ويحسب التطبيق الصفحات اليومية من صفحة البداية إلى آخر المصحف (604 صفحات).</p>' +
+      '<div class="wk-plan" role="group" aria-label="مدة الختمة">' +
+        '<button type="button" data-days="30">30 يومًا</button>' +
+        '<button type="button" data-days="60">60 يومًا</button>' +
+        '<button type="button" data-days="90">90 يومًا</button>' +
+      "</div>" +
+      '<label class="nm-label" for="wk-days">أو عدد أيام مخصص</label>' +
+      '<input class="nm-input" id="wk-days" type="number" min="1" max="999" inputmode="numeric" placeholder="مثال: 45" />' +
+      '<label class="nm-label" for="wk-start">صفحة البداية</label>' +
+      '<input class="nm-input" id="wk-start" type="number" min="1" max="604" inputmode="numeric" value="' + guess + '" />' +
+      '<p class="wird-note" id="wk-src"></p>' +
+      '<p class="wird-note" id="wk-prev"></p>' +
+      '<button class="nm-go" id="wk-go" type="button" disabled>ابدأ الختمة</button>';
+    openSheet(html, function (body) {
+      const daysIn = body.querySelector("#wk-days");
+      const startIn = body.querySelector("#wk-start");
+      const go = body.querySelector("#wk-go");
+      const srcEl = body.querySelector("#wk-src");
+      const prevEl = body.querySelector("#wk-prev");
+      const chips = body.querySelectorAll("[data-days]");
+      srcEl.textContent = note;
+      let chosen = 0;
+      const sync = function () {
+        const st = Math.max(1, Math.min(Q_PAGES, parseInt(startIn.value, 10) || 0));
+        const custom = Math.max(0, Math.min(999, parseInt(daysIn.value, 10) || 0));
+        const days = chosen || custom;
+        const total = Q_PAGES - st + 1;
+        prevEl.textContent = days && st ? "الصفحات اليومية: " + fmt(Math.ceil(total / days)) + " صفحة" : "";
+        go.disabled = !(days && st);
+      };
+      Array.prototype.forEach.call(chips, function (b) {
+        b.addEventListener("click", function () {
+          chosen = +b.getAttribute("data-days");
+          daysIn.value = "";
+          Array.prototype.forEach.call(chips, function (x) { x.classList.toggle("is-on", x === b); });
+          sync();
+        });
+      });
+      daysIn.addEventListener("input", function () {
+        chosen = 0;
+        Array.prototype.forEach.call(chips, function (x) { x.classList.remove("is-on"); });
+        sync();
+      });
+      startIn.addEventListener("input", sync);
+      sync();
+      go.addEventListener("click", function () {
+        const st = Math.max(1, Math.min(Q_PAGES, parseInt(startIn.value, 10) || 0));
+        const custom = Math.max(0, Math.min(999, parseInt(daysIn.value, 10) || 0));
+        const days = chosen || custom;
+        if (!days || !st) return;
+        state.khatma = { days: days, start: st, date: dayKey() };
+        state.khatmaDone = false;
+        state.khatmaOpen = true;
+        save();
+        closeSheet();
+        goPage(st);
+        renderKhatma();
+        toast("بدأت ختمة " + fmt(days) + " يومًا من صفحة " + fmt(st));
+      });
+    });
+  }
+  function openKhatmaDone() {
+    const html = '<button type="button" class="dc-close" data-act="close-sheet" aria-label="إغلاق"><i></i><i></i></button>' +
+      '<div class="wird-duacard">' +
+        '<div class="dc-head"><div class="dc-orn" aria-hidden="true"><i></i><b></b><i></i></div>' +
+          '<span class="dc-label">الختمة</span></div>' +
+        '<div class="dc-body">' +
+          '<h2 class="kd-title">تمّت الختمة</h2>' +
+          '<p class="dc-text kd-body"></p>' +
+          '<p class="dc-virtue kd-virtue"></p>' +
+          '<p class="kd-attrib">رواه أبو داود والترمذي</p>' +
+        "</div>" +
+        '<div class="dc-foot">' +
+          '<button type="button" class="dc-go" data-act="khatma-new">ابدأ ختمة جديدة</button>' +
+        "</div></div>";
+    openSheet(html, function (body) {
+      body.querySelector(".kd-body").textContent =
+        "اللهم اجعله نورًا في قلبك، وشفاءً في صدرك، وأجرًا لا ينقطع لك. تقبّل الله منك.";
+      body.querySelector(".kd-virtue").textContent =
+        "«ويقال لصاحب القرآن: اقرأ وارتقِ ورتّل كما كنت ترتّل في الدنيا، فإن منزلتك عند آخر آية تقرؤها»";
+    }, true);
   }
 
   function paintSabhaStyle() {
@@ -958,6 +1319,7 @@ function initApp(root, options) {
     c++;
     state.counts[it.id] = c;
     state.totals[it.id] = (state.totals[it.id] || 0) + 1;
+    markActive();
     if (state.target && c === state.target) {
       state.rounds[it.id] = (state.rounds[it.id] || 0) + 1;
       buzz("done");
@@ -978,6 +1340,7 @@ function initApp(root, options) {
     state.activeId = id;
     state.target = it.repeat && it.repeat > 0 ? it.repeat : 0;
     state.counts[id] = state.counts[id] || 0;
+    markActive();
     state.tab = "sabha";
     save();
     paintCounter(); paintTabs();
@@ -1381,6 +1744,7 @@ function initApp(root, options) {
 
   function renderAdhkar() {
     const body = els.adhkarBody;
+    renderDaily();
     const q = (state.adhkarQ || "").trim();
     body.innerHTML = "";
     if (q) {
@@ -1515,6 +1879,7 @@ function initApp(root, options) {
     save();
     renderQuran();
     els.main.scrollTop = 0;
+    maybeKhatmaDone();
   }
 
   function toggleQBookmark() {
@@ -1554,6 +1919,7 @@ function initApp(root, options) {
 
   function renderQuran() {
     const body = els.quranBody;
+    renderKhatma();
     body.innerHTML = "";
     if (state.quranMode !== "index") { renderQuranPage(body); return; }
     const note = document.createElement("div");
@@ -1717,6 +2083,23 @@ function initApp(root, options) {
     else if (act === "qjump") openJump();
     else if (act === "qminus") { state.quranSize = Math.max(16, (state.quranSize || 22) - 2); save(); renderQuran(); }
     else if (act === "qplus") { state.quranSize = Math.min(34, (state.quranSize || 22) + 2); save(); renderQuran(); }
+    else if (act === "daily-tick") {
+      const d = dailyState();
+      const k = el.getAttribute("data-k");
+      d[k] = !d[k];
+      save(); renderDaily(); buzz("tick");
+    }
+    else if (act === "daily-open") {
+      state.adhkarCh = +el.getAttribute("data-ch");
+      state.tab = "adhkar"; save(); paintTabs(); renderAdhkar(); els.main.scrollTop = 0;
+    }
+    else if (act === "khatma-toggle") { state.khatmaOpen = !state.khatmaOpen; save(); renderKhatma(); }
+    else if (act === "khatma-plan") openKhatmaPlan();
+    else if (act === "khatma-new") { closeSheet(); setTimeout(openKhatmaPlan, 60); }
+    else if (act === "khatma-reset") {
+      state.khatma = null; state.khatmaOpen = false; state.khatmaDone = false;
+      save(); renderKhatma(); toast("أُلغيت الختمة");
+    }
     else if (act === "expand") {
       els.dhikrText.classList.toggle("is-open");
       paintCounter();
@@ -1748,13 +2131,23 @@ function initApp(root, options) {
 
   /* ---------- البداية ---------- */
   applyTheme();
-  buildBeads(); paintSabhaStyle(); paintGreet();
+  buildBeads(); paintSabhaStyle(); paintGreet(); paintStreak();
   paintCounter(); paintTabs(); paintPrayer(); renderAdhkar(); renderQuran();
   if (!state.userName) setTimeout(function () { openNameCard(false); }, 260);
   if (state.adhkarQ) els.adhkarQ.value = state.adhkarQ;
 
-  const tick = setInterval(function () { if (state.tab === "prayer") tickPrayer(); }, 1000);
-  function onVisible() { if (!document.hidden) paintPrayer(); }
+  let lastDay = dayKey();
+  function dayRollover() {
+    const k = dayKey();
+    if (k === lastDay) return;
+    lastDay = k;
+    renderDaily(); paintStreak(); renderKhatma();
+  }
+  const tick = setInterval(function () {
+    if (state.tab === "prayer") tickPrayer();
+    dayRollover();
+  }, 1000);
+  function onVisible() { if (!document.hidden) { paintPrayer(); dayRollover(); } }
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("focus", onVisible);
 
