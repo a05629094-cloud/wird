@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F7F4EC">
+<title>معلّق · موديل 3D</title>
+<style>
+  html,body{margin:0;height:100%;background:#F7F4EC;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;touch-action:none}
+  #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);
+        text-align:center;pointer-events:none;transition:opacity .9s ease;opacity:1;
+        font:400 15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Arabic",system-ui,sans-serif;
+        color:#AF9F92;letter-spacing:.2px}
+  #hint b{font-weight:600;color:#8d7f74}
+</style>
+</head>
+<body>
+<div id="hint">اسحب بإصبعك للفّ الموديل</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const hint = document.getElementById('hint');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xF7F4EC);
+
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 1, 6000);
+camera.position.set(0, 90, 1280);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, -10, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.enablePan = false;
+controls.minDistance = 620;
+controls.maxDistance = 2400;
+controls.minPolarAngle = Math.PI * 0.16;
+controls.maxPolarAngle = Math.PI * 0.84;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.4;
+controls.rotateSpeed = 0.9;
+
+const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(-520, 760, 900);
+const fill = new THREE.DirectionalLight(0xffffff, 0.85); fill.position.set(760, 120, 460);
+const rim = new THREE.DirectionalLight(0xffffff, 0.75); rim.position.set(80, -260, -900);
+const amb = new THREE.HemisphereLight(0xffffff, 0xcfc8b9, 0.6);
+scene.add(key, fill, rim, amb);
+
+let model = null;
+
+new GLTFLoader().load('mascot6.glb', (gltf) => {
+  model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  const centre = box.getCenter(new THREE.Vector3());
+  model.position.sub(centre);
+  scene.add(model);
+  hint.innerHTML = 'اسحب بإصبعك للفّ الموديل · <b>معلّق</b>';
+}, undefined, () => {
+  hint.textContent = 'تعذّر تحميل الموديل';
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+setTimeout(() => { hint.style.opacity = '0.55'; }, 7000);
+</script>
+</body>
+</html>
