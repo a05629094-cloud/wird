@@ -1,7 +1,10 @@
-/* wird - offline shell.
-   HTML is fetched from the network first so a new build always shows,
-   and falls back to the cache when he is offline. */
-const CACHE = 'wird-v2';
+/* wird - offline shell + self-healing updates.
+   The page is fetched network-first so a new build always wins, and the
+   cache is only the fallback when he is offline.
+   When a newer worker takes over from an older one, it deletes the old
+   caches and reloads any open page once, so a client that was showing the
+   old build switches over on the same open. */
+const CACHE = 'wird-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -12,11 +15,19 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const stale = keys.filter((k) => k !== CACHE);
+    await Promise.all(stale.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // Only reload when we actually replaced an older build, never on a first install.
+    if (stale.length > 0) {
+      const clients = await self.clients.matchAll({type: 'window'});
+      for (const client of clients) {
+        try { await client.navigate(client.url); } catch (err) {}
+      }
+    }
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
