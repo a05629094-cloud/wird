@@ -667,6 +667,8 @@ const WIRD_CSS = `
 .qb-needle::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;
   border-radius:50%;background:var(--accent);}
 .qb-info{text-align:center;font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7;}
+.qb-info .qb-line{display:block;}
+.qb-info .qb-det{display:block;margin-top:2px;font-size:10.5px;opacity:.85;}
 
 /* أشكال سبحة إضافية */
 .wird-styles{flex-wrap:wrap;row-gap:8px;}
@@ -2280,7 +2282,7 @@ function initApp(root, options) {
     navigator.geolocation.getCurrentPosition(function (pos) {
       let tz = "Africa/Cairo";
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
-      state.geoCity = { id: "geo", name: "موقعي", lat: pos.coords.latitude, lon: pos.coords.longitude, tz: tz };
+      state.geoCity = { id: "geo", name: "موقعي", lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, tz: tz };
       state.cityId = "geo";
       state.cityPicked = true;
       save(); closeSheet(); paintPrayer();
@@ -2288,7 +2290,7 @@ function initApp(root, options) {
       toast("تم تحديد موقعك");
     }, function () {
       toast("لم نتمكن من تحديد موقعك — اختر مدينة من القائمة");
-    }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 600000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   }
 
   function openMethod() {
@@ -2983,8 +2985,8 @@ function initApp(root, options) {
       qbShown = null;
       needle.style.display = "none";
       rose.style.transform = "rotate(0deg)";
-      const s0 = "محتاج تحدد موقعك الأول عشان نحسب اتجاه القبلة من مكانك — دوس «موقعي» أو اختار مدينتك من مواقيت الصلاة.";
-      if (s0 !== qbInfoLast) { qbInfoLast = s0; info.textContent = s0; }
+      const s0 = '<span class="qb-line">محتاج تحدد موقعك الأول عشان نحسب اتجاه القبلة من مكانك</span><span class="qb-det">دوس «موقعي» لموقعك بالظبط، أو اختار مدينتك من مواقيت الصلاة</span>';
+      if (s0 !== qbInfoLast) { qbInfoLast = s0; info.innerHTML = s0; }
       return;
     }
     needle.style.display = "";
@@ -3003,9 +3005,23 @@ function initApp(root, options) {
       else qbShown += ((qbHeading - (((qbShown % 360) + 360) % 360) + 540) % 360) - 180;
       rose.style.transform = "rotate(" + (-qbShown).toFixed(1) + "deg)";
     }
-    let s = "القبلة على " + Math.round(qbBearing) + "° من الشمال (" + place.name + ") · " + qbDistance(place.lat, place.lon) + " كم للكعبة";
-    if (qbNote) s += " — " + qbNote;
-    if (s !== qbInfoLast) { qbInfoLast = s; info.textContent = s; }
+    const line = "القبلة على " + Math.round(qbBearing) + "° من الشمال (" + place.name + ") · " + qbDistance(place.lat, place.lon) + " كم للكعبة";
+    let det = "";
+    if (place.id === "geo") {
+      det = "الإحداثيات " + place.lat.toFixed(5) + "، " + place.lon.toFixed(5);
+      const acc = +place.acc;
+      if (isFinite(acc) && acc > 0) {
+        det += " · الدقة ±" + Math.round(acc) + " م";
+        if (acc > 150) det += " · الموقع تقريبي، دوس «موقعي» تاني في مكان مفتوح";
+      } else {
+        det += " · الدقة مش معروفة، دوس «موقعي» تاني";
+      }
+    } else {
+      det = "الزاوية على مركز المدينة، مش على موقعك بالظبط · دوس «موقعي» لموقعك الحقيقي";
+    }
+    if (qbNote) det = det ? det + " · " + qbNote : qbNote;
+    const html = '<span class="qb-line">' + line + '</span><span class="qb-det">' + det + '</span>';
+    if (html !== qbInfoLast) { qbInfoLast = html; info.innerHTML = html; }
   }
   function qbAbsEvent(e) {
     if (typeof e.alpha !== "number" || isNaN(e.alpha)) return;
@@ -3031,10 +3047,16 @@ function initApp(root, options) {
     qbNote = "بنجيب موقعك…";
     qbInfoLast = "";
     paintQibla();
-    navigator.geolocation.getCurrentPosition(function (pos) {
+    let fixes = 0, watch = 0, stopped = false;
+    const stop = function () {
+      if (stopped) return;
+      stopped = true;
+      if (watch) { try { navigator.geolocation.clearWatch(watch); } catch (e) {} }
+    };
+    const apply = function (pos) {
       let tz = "Africa/Cairo";
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
-      state.geoCity = { id: "geo", name: "موقعي", lat: pos.coords.latitude, lon: pos.coords.longitude, tz: tz };
+      state.geoCity = { id: "geo", name: "موقعي", lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, tz: tz };
       state.cityId = "geo";
       state.cityPicked = true;
       save();
@@ -3043,12 +3065,26 @@ function initApp(root, options) {
       qbInfoLast = "";
       paintQibla();
       paintPrayer();
-      toast("تم تحديد موقعك");
-    }, function () {
+    };
+    const fail = function () {
+      stop();
+      if (fixes) return;
       qbNote = "مش عارفين نجيب موقعك، اختار مدينتك من مواقيت الصلاة";
       qbInfoLast = "";
       paintQibla();
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    };
+    try {
+      watch = navigator.geolocation.watchPosition(function (pos) {
+        fixes += 1;
+        apply(pos);
+        if (fixes === 1) toast("تم تحديد موقعك");
+        if (fixes >= 4 || (pos.coords.accuracy && pos.coords.accuracy <= 25)) stop();
+      }, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    } catch (e) {
+      fail();
+      return;
+    }
+    setTimeout(function () { stop(); if (!fixes) fail(); }, 25000);
   }
   function startQibla() {
     const place = qbPlace();
