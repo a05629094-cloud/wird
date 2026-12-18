@@ -3388,7 +3388,6 @@ function initApp(root, options) {
     paintSabhaStyle(); paintGreet(); paintStreak(); renderAotd(); paintCounter();
     paintTabs(); paintPrayer(); renderAdhkar(); renderQuran();
     paintReminder(); updateBadge();
-    setInterval(paintReminder, 30000);
     closeSheet();
     toast("رجعت البيانات");
   }
@@ -4374,6 +4373,8 @@ function initApp(root, options) {
   applyReadScale();
   buildBeads(); paintSabhaStyle(); paintGreet(); paintStreak(); renderAotd();
   paintCounter(); paintTabs(); paintPrayer(); renderAdhkar(); renderQuran();
+  paintReminder(); updateBadge();
+  setInterval(paintReminder, 30000);
   if (!state.userName) setTimeout(function () { openNameCard(false); }, 260);
   if (state.adhkarQ) els.adhkarQ.value = state.adhkarQ;
 
@@ -4383,7 +4384,7 @@ function initApp(root, options) {
     if (k === lastDay) return;
     lastDay = k;
     renderDaily(); paintStreak(); renderKhatma(); renderAotd();
-    paintPTrack(); paintNight(); paintAdhkarPrompt();
+    paintPTrack(); paintNight(); paintAdhkarPrompt(); paintReminder(); updateBadge();
   }
   const tick = setInterval(function () {
     if (state.tab === "prayer") tickPrayer();
