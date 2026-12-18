@@ -2269,6 +2269,7 @@ function initApp(root, options) {
         b.addEventListener("click", function () {
           state.cityId = b.getAttribute("data-city");
           state.cityPicked = true;
+          qbNote = "";
           save(); closeSheet(); paintPrayer();
           qbCityKey = ""; qbInfoLast = ""; paintQibla();
         });
@@ -2285,6 +2286,7 @@ function initApp(root, options) {
       state.geoCity = { id: "geo", name: "موقعي", lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, tz: tz };
       state.cityId = "geo";
       state.cityPicked = true;
+      qbNote = "";
       save(); closeSheet(); paintPrayer();
       qbCityKey = ""; qbInfoLast = ""; paintQibla();
       toast("تم تحديد موقعك");
