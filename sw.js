@@ -3,8 +3,8 @@
    cache is only the fallback when he is offline.
    When a newer worker takes over from an older one it deletes the old
    caches and takes control immediately, so the next load is the new build. */
-const CACHE = 'wird-v7';
-const ASSETS = ['./', './index.html', './manifest.webmanifest?v=7', './icon-192.png?v=7', './icon-512.png?v=7', './icon-512-maskable.png?v=7'];
+const CACHE = 'wird-v8';
+const ASSETS = ['./', './index.html', './manifest.webmanifest?v=8', './icon-192.png?v=8', './icon-512.png?v=8', './icon-512-maskable.png?v=8'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
