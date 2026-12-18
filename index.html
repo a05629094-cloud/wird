@@ -775,6 +775,9 @@ const WIRD_CSS = `
 .rem-toggle{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--surface2);
   border:1px solid var(--line);border-radius:999px;padding:6px 12px;}
 .rem-toggle.is-on{color:#fff;background:var(--accent);border-color:var(--accent);}
+.wird-hijri{text-align:center;font-size:11.5px;color:var(--muted);margin:0 0 10px;letter-spacing:.2px;}
+.wird-hijri[hidden]{display:none;}
+.wird-more-sec textarea.nm-input{width:100%;resize:vertical;font-family:inherit;line-height:1.8;}
 .wk-chart{margin:10px 2px 0;}
 .wk-chart-h{font-size:11px;color:var(--muted);margin-bottom:6px;}
 .wk-chart-b{position:relative;display:flex;align-items:flex-end;gap:3px;height:66px;
@@ -989,6 +992,7 @@ function initApp(root, options) {
     quranMode: "page", quranPage: 1, quranBookmark: null,
     streak: {}, streakBest: 0, daily: null, khatma: null, khatmaOpen: false, khatmaDone: false,
     rem: { on: false, m: "06:00", e: "18:00", mDone: "", eDone: "" },
+    myDuas: [],
     khatmaHistory: []
   };
   let state = Object.assign({}, DEFAULT_STATE, store.get() || {});
@@ -1023,6 +1027,7 @@ function initApp(root, options) {
         '<section class="wird-view" id="view-sabha">' +
           '<div class="wird-greet" id="greet" hidden></div>' +
           '<div class="wird-rem" id="wird-rem" hidden></div>' +
+          '<div class="wird-hijri" id="hijri-line" hidden></div>' +
           '<div class="wird-streak" id="streak" hidden></div>' +
           '<div class="wird-aotd" id="aotd" hidden>' +
             '<button type="button" class="aotd-btn" id="aotd-btn" data-act="aotd" aria-label="آية اليوم">' +
@@ -1358,6 +1363,49 @@ function initApp(root, options) {
     body.appendChild(card);
   }
 
+  function paintHijri() {
+    const el = root.querySelector("#hijri-line");
+    if (!el) return;
+    const t = hijriToday(cityTz(cityOf()));
+    if (!t) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = "اليوم " + t;
+  }
+
+  /* ---------- دفتر الأدعية ---------- */
+  function paintMyDuas() {
+    const box = root.querySelector("#m-duas");
+    if (!box) return;
+    const list = state.myDuas || [];
+    box.innerHTML = "";
+    if (!list.length) {
+      const p = document.createElement("p");
+      p.className = "wird-note";
+      p.textContent = "لسه مفيش دعاء مكتوب. اكتب دعوتك بكلامك وهي هتتحفظ هنا وترجع لها في أي وقت.";
+      box.appendChild(p);
+      return;
+    }
+    list.slice().reverse().forEach(function (d) {
+      const row = document.createElement("div");
+      row.className = "wird-fav";
+      const txt = document.createElement("div");
+      txt.className = "fav-open";
+      const sp = document.createElement("span");
+      sp.textContent = d.t;
+      txt.appendChild(sp);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "fav-del";
+      del.setAttribute("data-act", "dua-del");
+      del.setAttribute("data-id", d.id);
+      del.setAttribute("aria-label", "حذف الدعاء");
+      del.textContent = "\u00D7";
+      row.appendChild(txt);
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
   /* ---------- تنبيه أذكار الصباح والمساء ---------- */
   function remCfg() {
     return Object.assign({ on: false, m: "06:00", e: "18:00", mDone: "", eDone: "" }, state.rem || {});
@@ -1577,7 +1625,8 @@ function initApp(root, options) {
       card.className = "wk-card";
       const note = document.createElement("p");
       note.className = "wk-note";
-      note.textContent = (state.khatma.kind === "ramadan" ? "خطة رمضان · " : "خطة ") +
+      note.textContent = (state.khatma.for ? "ختمة لـ " + state.khatma.for + " · " : "") +
+        (state.khatma.kind === "ramadan" ? "خطة رمضان · " : "خطة ") +
         fmt(state.khatma.days) + " يومًا · من صفحة " + fmt(state.khatma.start) + " إلى 604";
       card.appendChild(note);
       const grid = document.createElement("div");
@@ -1652,6 +1701,8 @@ function initApp(root, options) {
       "</div>" +
       '<label class="nm-label" for="wk-days">أو عدد أيام مخصص</label>' +
       '<input class="nm-input" id="wk-days" type="number" min="1" max="999" inputmode="numeric" placeholder="مثال: 45" />' +
+      '<label class="nm-label" for="wk-for">ختمة لـ (اختياري)</label>' +
+      '<input class="nm-input" id="wk-for" type="text" maxlength="40" placeholder="اسم شخص أو نية" />' +
       '<label class="nm-label" for="wk-start">صفحة البداية</label>' +
       '<input class="nm-input" id="wk-start" type="number" min="1" max="604" inputmode="numeric" value="' + guess + '" />' +
       '<p class="wird-note" id="wk-src"></p>' +
@@ -1696,7 +1747,8 @@ function initApp(root, options) {
         const custom = Math.max(0, Math.min(999, parseInt(daysIn.value, 10) || 0));
         const days = chosen || custom;
         if (!days || !st) return;
-        state.khatma = { days: days, start: st, date: dayKey(), kind: ramSel ? "ramadan" : "" };
+        const forIn = body.querySelector("#wk-for");
+        state.khatma = { days: days, start: st, date: dayKey(), kind: ramSel ? "ramadan" : "", for: forIn ? forIn.value.trim().slice(0, 40) : "" };
         state.khatmaDone = false;
         state.khatmaOpen = true;
         save();
@@ -3409,6 +3461,11 @@ function initApp(root, options) {
     html += '<div class="wird-more-sec"><div class="wird-more-h">المفضلة (' + fmt((state.favs || []).length) + ')</div>' +
       '<div class="wird-chips"><button type="button" data-act="fav-review">راجع واحدة</button></div>' +
       '<div id="m-favs"></div></div>';
+    html += '<div class="wird-more-sec"><div class="wird-more-h">دفتر الأدعية</div>' +
+      '<label class="nm-label" for="m-dua-in">اكتب دعاءك</label>' +
+      '<textarea class="nm-input" id="m-dua-in" rows="3" maxlength="1000" placeholder="اللهم ..."></textarea>' +
+      '<div class="wird-chips"><button type="button" data-act="dua-add">احفظ الدعاء</button></div>' +
+      '<div id="m-duas"></div></div>';
     const rc = remCfg();
     html += '<div class="wird-more-sec"><div class="wird-more-h">تنبيه أذكار الصباح والمساء</div>' +
       '<div class="wird-row"><span>التنبيه</span>' +
@@ -3441,6 +3498,7 @@ function initApp(root, options) {
   function openMore() {
     openSheet(moreHtml(), function (body) {
       paintMore();
+      paintMyDuas();
       const rm = body.querySelector("#m-rem-m");
       const re = body.querySelector("#m-rem-e");
       if (rm) rm.addEventListener("change", function () { const c = remCfg(); c.m = rm.value || c.m; state.rem = c; save(); paintReminder(); });
@@ -3559,6 +3617,23 @@ function initApp(root, options) {
       if (state.hifz[k]) delete state.hifz[k];
       else state.hifz[k] = { at: Date.now(), box: 0 };
       save(); renderQuran();
+    }
+    else if (act === "dua-add") {
+      const ta = root.querySelector("#m-dua-in");
+      const v = ta && ta.value.trim();
+      if (!v) { toast("اكتب الدعاء الأول"); return; }
+      state.myDuas = state.myDuas || [];
+      state.myDuas.push({ id: "d" + Date.now(), t: v.slice(0, 1000), at: new Date().toISOString() });
+      save();
+      if (ta) ta.value = "";
+      paintMyDuas();
+      toast("اتحفظ في دفترك");
+    }
+    else if (act === "dua-del") {
+      const id = el.getAttribute("data-id");
+      state.myDuas = (state.myDuas || []).filter(function (x) { return x.id !== id; });
+      save();
+      paintMyDuas();
     }
     else if (act === "rem-toggle") {
       const c = remCfg();
@@ -4373,7 +4448,7 @@ function initApp(root, options) {
   applyReadScale();
   buildBeads(); paintSabhaStyle(); paintGreet(); paintStreak(); renderAotd();
   paintCounter(); paintTabs(); paintPrayer(); renderAdhkar(); renderQuran();
-  paintReminder(); updateBadge();
+  paintReminder(); paintHijri(); updateBadge();
   setInterval(paintReminder, 30000);
   if (!state.userName) setTimeout(function () { openNameCard(false); }, 260);
   if (state.adhkarQ) els.adhkarQ.value = state.adhkarQ;
@@ -4384,7 +4459,7 @@ function initApp(root, options) {
     if (k === lastDay) return;
     lastDay = k;
     renderDaily(); paintStreak(); renderKhatma(); renderAotd();
-    paintPTrack(); paintNight(); paintAdhkarPrompt(); paintReminder(); updateBadge();
+    paintPTrack(); paintNight(); paintAdhkarPrompt(); paintReminder(); paintHijri(); updateBadge();
   }
   const tick = setInterval(function () {
     if (state.tab === "prayer") tickPrayer();
