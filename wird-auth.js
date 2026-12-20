@@ -1,0 +1,353 @@
+/* وِرد — شاشة الحساب (الأباجورة)
+   صفحة واحدة: شد حبل الأباجورة (سحب مطاطي في أي اتجاه، وأول ما تسيبه
+   الأباجورة تنوّر وتظهر صفحة الحساب جنبها). الحساب على مشروع Supabase
+   بتاع دراستي، والبيانات بتتخزن في بيانات المستخدم نفسه (من غير SQL). */
+(function () {
+  "use strict";
+
+  var SB_URL = "https://hhlcomqjantwreqlepwc.supabase.co";
+  var SB_KEY = "sb_publishable_tB4L62FX3e7oUx8qqzzHZA_CWLG8sTv";
+  var SKEY = "wird.auth.v1";
+  var STATE_KEY = "wird.state.v1";
+  var SYNC_KEYS = ["userName", "cityId", "cityPicked", "geoCity", "method", "asr", "bookmark",
+    "quranBookmark", "quranPage", "quranSize", "khatma", "khatmaHistory", "streak", "streakBest",
+    "counts", "totals", "rounds", "myDuas", "theme"];
+
+  var root = null, panel = null, cord = null, glow = null, lit = false, busy = false, drag = null;
+
+  function session() {
+    try { return JSON.parse(localStorage.getItem(SKEY) || "null"); } catch (e) { return null; }
+  }
+  function saveSession(s) {
+    try { if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); } catch (e) {}
+  }
+  function token() { var s = session(); return s && s.access_token ? s.access_token : null; }
+  function userEmail() { var s = session(); return s && s.email ? s.email : ""; }
+
+  function sb(path, opts) {
+    opts = opts || {};
+    var h = { apikey: SB_KEY, "Content-Type": "application/json" };
+    h.Authorization = "Bearer " + (token() || SB_KEY);
+    var o = { method: opts.method || "GET", headers: h };
+    if (opts.body) o.body = JSON.stringify(opts.body);
+    return fetch(SB_URL + path, o).then(function (r) {
+      return r.text().then(function (t) {
+        var d = null;
+        try { d = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok) {
+          var msg = (d && (d.msg || d.message || d.error_description || d.error)) || ("خطأ " + r.status);
+          throw new Error(msg);
+        }
+        return d;
+      });
+    });
+  }
+
+  function signUp(email, pass) {
+    return sb("/auth/v1/signup", { method: "POST", body: { email: email, password: pass } })
+      .then(function (d) {
+        if (d && d.access_token) {
+          saveSession({ access_token: d.access_token, refresh_token: d.refresh_token, email: email, id: d.user && d.user.id });
+          return pull();
+        }
+        return { message: "تم إنشاء الحساب. سجّل الدخول." };
+      });
+  }
+  function signIn(email, pass) {
+    return sb("/auth/v1/token?grant_type=password", { method: "POST", body: { email: email, password: pass } })
+      .then(function (d) {
+        saveSession({ access_token: d.access_token, refresh_token: d.refresh_token,
+          email: (d.user && d.user.email) || email, id: d.user && d.user.id });
+        return pull();
+      });
+  }
+  function signOut() { saveSession(null); paintUserState(); status("خروج تمام."); }
+
+  function localState() {
+    try { return JSON.parse(localStorage.getItem(STATE_KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function pick(st) {
+    var o = {};
+    SYNC_KEYS.forEach(function (k) { if (st[k] !== undefined) o[k] = st[k]; });
+    return o;
+  }
+  function pull() {
+    return sb("/auth/v1/user").then(function (u) {
+      var md = (u && u.user_metadata) || {};
+      var remote = md.wird || null;
+      if (!remote) return push();
+      var local = localState();
+      if ((remote.__at || 0) > (local.wirdAt || 0)) {
+        Object.keys(remote).forEach(function (k) { if (k !== "__at") local[k] = remote[k]; });
+        local.wirdAt = remote.__at;
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(local)); } catch (e) {}
+        status("تم جلب بياناتك — بنعيد تحميل التطبيق.");
+        setTimeout(function () { location.reload(); }, 900);
+        return true;
+      }
+      return push();
+    });
+  }
+  function push() {
+    var local = localState();
+    local.wirdAt = Date.now();
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(local)); } catch (e) {}
+    return sb("/auth/v1/user", { method: "PUT", body: { data: { wird: pick(local) } } }).then(function () { return true; });
+  }
+  function autoPush() {
+    if (!token()) return;
+    var body = JSON.stringify(pick(localState()));
+    if (body === autoPush.last) return;
+    autoPush.last = body;
+    push().catch(function () {});
+  }
+
+  function el(tag, css, txt) {
+    var e = document.createElement(tag);
+    if (css) e.style.cssText = css;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function status(t) { var s = panel && panel.querySelector("#wa-status"); if (s) s.textContent = t || ""; }
+  function paintUser() {
+    var u = panel && panel.querySelector("#wa-user");
+    if (!u) return;
+    var e = userEmail();
+    u.textContent = e ? ("مسجّل: " + e) : "مش مسجّل — التطبيق شغال عادي من غير حساب.";
+  }
+  function paintUserState() {
+    var out = panel && panel.querySelector("#wa-out");
+    if (out) out.style.display = token() ? "block" : "none";
+    paintUser();
+  }
+
+  function inputCss() {
+    return "width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--line,#e4ddcd);" +
+      "background:var(--surface2,#f4eee1);color:inherit;font:inherit;font-size:14px;outline:none";
+  }
+  function primaryCss() {
+    return "flex:1.3;padding:13px 10px;border:0;border-radius:14px;background:var(--accent,#0e6a5b);" +
+      "color:var(--on-accent,#fff);font:inherit;font-weight:800;font-size:14px;cursor:pointer";
+  }
+  function secondCss() {
+    return "flex:1;padding:13px 10px;border:1px solid var(--line,#e4ddcd);border-radius:14px;" +
+      "background:transparent;color:inherit;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer";
+  }
+
+  function build() {
+    root = el("div", "position:fixed;inset:0;z-index:9999;background:var(--bg,#f7f3ea);color:var(--ink,#152620);" +
+      "direction:rtl;font:15px system-ui;overflow:hidden;transition:background .6s");
+    root.id = "wa-root";
+
+    var veil = el("div", "position:absolute;inset:0;background:rgba(8,20,16,.62);opacity:1;transition:opacity .7s;pointer-events:none");
+    veil.id = "wa-veil";
+    root.appendChild(veil);
+
+    var close = el("button", "position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;z-index:5;" +
+      "width:38px;height:38px;border-radius:50%;border:0;background:var(--soft,#dcebe5);color:inherit;font-size:16px;cursor:pointer", "✕");
+    close.setAttribute("aria-label", "إغلاق");
+    close.addEventListener("click", hide);
+    root.appendChild(close);
+
+    var lamp = el("div", "position:absolute;left:6px;top:50%;transform:translateY(-50%);width:96px;" +
+      "display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:filter .5s");
+    lamp.id = "wa-lamp";
+    lamp.appendChild(el("div", "width:40px;height:26px;margin-bottom:-6px;border:3px solid #b0852f;border-bottom:0;" +
+      "border-radius:22px 22px 0 0;opacity:.85"));
+    lamp.appendChild(el("div", "width:46px;height:10px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#e0bd77,#8a6a2f)"));
+    lamp.appendChild(el("div", "width:22px;height:9px;background:#8a6a2f"));
+    var glass = el("div", "position:relative;width:78px;height:100px;border-radius:14px 14px 20px 20px;" +
+      "background:linear-gradient(160deg,rgba(255,247,220,.30),rgba(176,133,47,.10));" +
+      "border:2px solid rgba(176,133,47,.55);box-shadow:inset 0 0 22px rgba(255,255,255,.18);overflow:hidden");
+    glow = el("div", "position:absolute;inset:0;border-radius:14px 14px 20px 20px;opacity:0;transition:opacity .7s;" +
+      "background:radial-gradient(circle at 50% 60%,#ffe9a8 0%,#f3b64a 45%,rgba(243,182,74,.15) 78%)");
+    glass.appendChild(glow);
+    glass.appendChild(el("div", "position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:6px;height:18px;" +
+      "border-radius:3px;background:#6b4b1c;opacity:.5"));
+    lamp.appendChild(glass);
+    lamp.appendChild(el("div", "width:62px;height:13px;border-radius:3px 3px 8px 8px;background:linear-gradient(180deg,#b0852f,#6d5220)"));
+
+    var cordWrap = el("div", "position:relative;height:96px;width:40px;display:flex;justify-content:center;pointer-events:none");
+    cord = el("div", "position:absolute;top:0;width:3px;height:84px;border-radius:2px;" +
+      "background:linear-gradient(180deg,#c9a35f,#8a6a2f);transform-origin:50% 0;touch-action:none;cursor:grab;" +
+      "pointer-events:auto;transition:transform .45s cubic-bezier(.2,1.7,.45,1)");
+    cord.id = "wa-cord";
+    cord.appendChild(el("div", "position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:12px;height:12px;" +
+      "border-radius:50%;background:#d7ad60;box-shadow:0 2px 6px rgba(0,0,0,.25)"));
+    cordWrap.appendChild(cord);
+    lamp.appendChild(cordWrap);
+    root.appendChild(lamp);
+
+    var hint = el("div", "position:absolute;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);width:120px;" +
+      "text-align:center;font-size:12.5px;color:var(--muted,#61756b);line-height:1.8;transition:opacity .5s", "اشد الحبل");
+    hint.id = "wa-hint";
+    root.appendChild(hint);
+
+    panel = el("div", "box-sizing:border-box;position:absolute;top:0;bottom:0;right:0;width:min(74%,318px);background:var(--surface,#fffdf7);" +
+      "border-left:1px solid var(--line,#e4ddcd);box-shadow:-18px 0 40px rgba(20,45,35,.10);" +
+      "padding:calc(env(safe-area-inset-top,0px) + 26px) 18px calc(env(safe-area-inset-bottom,0px) + 20px);" +
+      "display:flex;flex-direction:column;gap:10px;overflow:auto;" +
+      "transform:translateX(105%);transition:transform .6s cubic-bezier(.2,.9,.25,1)");
+    panel.id = "wa-panel";
+
+    panel.appendChild(el("div", "font-size:19px;font-weight:800;margin-bottom:2px", "حسابك في وِرد"));
+    panel.appendChild(el("div", "font-size:12.5px;color:var(--muted,#61756b);line-height:1.9;margin-bottom:8px",
+      "سجّل دخولك عشان حفظك ومفضّلاتك تفضل معاك على أي جهاز."));
+
+    var email = el("input", inputCss(), "");
+    email.type = "email"; email.placeholder = "الإيميل"; email.id = "wa-email";
+    email.setAttribute("autocomplete", "email");
+    var pass = el("input", inputCss(), "");
+    pass.type = "password"; pass.placeholder = "كلمة السر"; pass.id = "wa-pass";
+    pass.setAttribute("autocomplete", "current-password");
+    panel.appendChild(email); panel.appendChild(pass);
+
+    var row = el("div", "display:flex;gap:8px;margin-top:4px");
+    var bIn = el("button", primaryCss(), "تسجيل الدخول");
+    bIn.type = "button"; bIn.id = "wa-in";
+    var bUp = el("button", secondCss(), "إنشاء حساب");
+    bUp.type = "button"; bUp.id = "wa-up";
+    row.appendChild(bIn); row.appendChild(bUp);
+    panel.appendChild(row);
+
+    var st = el("div", "font-size:12.5px;color:var(--muted,#61756b);min-height:20px;line-height:1.7;text-align:center");
+    st.id = "wa-status";
+    panel.appendChild(st);
+
+    var divi = el("div", "display:flex;align-items:center;gap:8px;color:var(--muted,#61756b);font-size:11.5px;margin:6px 0");
+    divi.appendChild(el("i", "flex:1;height:1px;background:var(--line,#e4ddcd)"));
+    divi.appendChild(el("span", "", "أو"));
+    divi.appendChild(el("i", "flex:1;height:1px;background:var(--line,#e4ddcd)"));
+    panel.appendChild(divi);
+
+    var g = el("button", "display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;border-radius:14px;" +
+      "border:1px solid var(--line,#e4ddcd);background:var(--surface2,#f4eee1);color:inherit;font:inherit;" +
+      "font-weight:700;font-size:14px;cursor:pointer;opacity:.55", "تسجيل بجوجل");
+    g.type = "button"; g.id = "wa-google";
+    g.disabled = true;
+    g.title = "محتاج تفعيل جوجل من إعدادات المشروع";
+    panel.appendChild(g);
+    panel.appendChild(el("div", "font-size:11px;color:var(--muted,#61756b);text-align:center;line-height:1.7",
+      "لسه محتاج خطوة تفعيل واحدة من صاحب التطبيق."));
+
+    panel.appendChild(el("div", "flex:1"));
+    var who = el("div", "font-size:12px;color:var(--muted,#61756b);text-align:center;line-height:1.8");
+    who.id = "wa-user";
+    panel.appendChild(who);
+    var out = el("button", secondCss(), "تسجيل الخروج");
+    out.type = "button"; out.id = "wa-out";
+    out.style.display = "none";
+    out.addEventListener("click", signOut);
+    panel.appendChild(out);
+
+    root.appendChild(panel);
+
+    bIn.addEventListener("click", function () { submit("in"); });
+    bUp.addEventListener("click", function () { submit("up"); });
+    pass.addEventListener("keydown", function (e) { if (e.key === "Enter") submit("in"); });
+    lamp.addEventListener("click", function () { if (!lit) light(); });
+    cord.addEventListener("pointerdown", startDrag);
+    cord.addEventListener("pointermove", moveDrag);
+    cord.addEventListener("pointerup", endDrag);
+    cord.addEventListener("pointercancel", endDrag);
+
+    document.body.appendChild(root);
+    paintUserState();
+  }
+
+  function submit(kind) {
+    if (busy) return;
+    var email = (panel.querySelector("#wa-email").value || "").trim();
+    var pass = panel.querySelector("#wa-pass").value || "";
+    if (!email || pass.length < 6) { status("اكتب إيميل وكلمة سر (٦ حروف على الأقل)."); return; }
+    busy = true;
+    status(kind === "up" ? "بنعمل الحساب…" : "بندخّل…");
+    (kind === "up" ? signUp : signIn)(email, pass).then(function (r) {
+      busy = false;
+      paintUserState();
+      if (r && r.message) { status(r.message); return; }
+      status("تمام، حسابك متزامن.");
+    }).catch(function (e) {
+      busy = false;
+      var m = String(e.message || e);
+      if (/already registered|already exists/i.test(m)) m = "الإيميل ده معمول بيه حساب — جرّب تسجيل الدخول.";
+      else if (/Invalid login/i.test(m)) m = "الإيميل أو كلمة السر غلط.";
+      else if (/Password/i.test(m)) m = "كلمة السر ضعيفة — ٦ حروف على الأقل.";
+      status(m);
+    });
+  }
+
+  function startDrag(e) {
+    if (lit) return;
+    drag = { x: e.clientX, y: e.clientY };
+    cord.style.transition = "none";
+    try { cord.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  }
+  function moveDrag(e) {
+    if (!drag) return;
+    var mx = (e.clientX - drag.x) * 0.55, my = (e.clientY - drag.y) * 0.55;
+    var len = Math.sqrt(mx * mx + my * my);
+    if (len > 96) { mx = mx * 96 / len; my = my * 96 / len; }
+    cord.style.transform = "translate(" + mx + "px," + my + "px) rotate(" + (mx * 0.25) + "deg)";
+  }
+  function endDrag() {
+    if (!drag) return;
+    drag = null;
+    cord.style.transition = "transform .5s cubic-bezier(.2,1.7,.45,1)";
+    cord.style.transform = "translate(0,0) rotate(0deg)";
+    setTimeout(light, 220);
+  }
+
+  function light() {
+    if (lit) return;
+    lit = true;
+    if (glow) glow.style.opacity = "1";
+    var lamp = document.getElementById("wa-lamp");
+    if (lamp) lamp.style.filter = "drop-shadow(0 0 34px rgba(243,182,74,.55))";
+    var hint = document.getElementById("wa-hint");
+    if (hint) hint.textContent = "";
+    if (root) root.style.background = "var(--bg,#f7f3ea)";
+    var veil = document.getElementById("wa-veil");
+    if (veil) {
+      veil.style.background = "radial-gradient(130% 85% at 16% 50%, rgba(255,232,170,.97) 0%, rgba(247,243,234,.95) 55%, rgba(247,243,234,.98) 100%)";
+      veil.style.opacity = "1";
+    }
+    if (panel) panel.style.transform = "translateX(0)";
+  }
+
+  function open() {
+    if (root) return;
+    build();
+    if (root) {
+      root.style.transform = "translateX(-100%)";
+      root.style.transition = "transform .45s cubic-bezier(.2,.9,.25,1), background .6s";
+      requestAnimationFrame(function () { if (root) root.style.transform = "translateX(0)"; });
+    }
+  }
+  function hide() {
+    if (root) { root.remove(); root = null; panel = null; cord = null; glow = null; lit = false; }
+  }
+
+  window.WirdAuth = { open: open, close: hide, light: light, signOut: signOut,
+    signedIn: function () { return !!token(); }, email: userEmail };
+
+  function mountButton() {
+    var actions = document.querySelector(".wird-top-actions");
+    if (!actions || document.getElementById("wa-btn")) return;
+    var b = document.createElement("button");
+    b.id = "wa-btn";
+    b.type = "button";
+    b.className = "wird-icon";
+    b.setAttribute("aria-label", "تسجيل الدخول");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/>' +
+      '<path d="M4.6 20c.6-3.6 3.7-5.6 7.4-5.6s6.8 2 7.4 5.6"/></svg>';
+    b.addEventListener("click", open);
+    actions.insertBefore(b, actions.firstChild);
+  }
+  setInterval(mountButton, 1500);
+  setInterval(autoPush, 25000);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountButton);
+  else mountButton();
+})();
