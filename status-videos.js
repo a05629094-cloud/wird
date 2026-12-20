@@ -1,7 +1,7 @@
 /* وِرد — فيديوهات الحالة
    مكتبة فيديوهات قصيرة (٩:١٦) جاهزة للنشر كحالة واتساب.
-   فيديو النهارده بيتغيّر بالتاريخ، وكل فيديو معاه زر تنزيل وزر مشاركة.
-   البيانات كلها في status/status-videos.json، والفيديوهات نفسها في status/. */
+   فيديو النهارده بيتغيّر بالتاريخ. الضغط على أي فيديو بيفتحه للمشاهدة،
+   والتنزيل والمشاركة جوه شاشة المشاهدة نفسها. */
 (function () {
   "use strict";
 
@@ -10,6 +10,7 @@
   var CSS_ID = "wird-status-css";
   var data = null;
   var loading = false;
+  var player = null;
 
   var CSS = "" +
     ".ws-wrap{padding:2px 0 18px}" +
@@ -31,14 +32,33 @@
     ".ws-btn-alt{background:var(--soft,#dcebe5);color:var(--accent,#0e6a5b)}" +
     ".ws-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:6px}" +
     ".ws-card{position:relative;border-radius:16px;overflow:hidden;background:var(--surface,#fffdf7);" +
-      "border:1px solid var(--line,#e4ddcd);text-decoration:none;display:block}" +
+      "border:1px solid var(--line,#e4ddcd);display:block;text-align:start;padding:0;font:inherit;cursor:pointer;width:100%}" +
+    ".ws-card:active{transform:scale(.985)}" +
     ".ws-card img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#0a1512}" +
     ".ws-card b{position:absolute;top:6px;inset-inline-start:6px;font-size:10.5px;font-weight:600;" +
       "background:rgba(10,21,18,.7);color:#f4efe2;padding:3px 8px;border-radius:999px}" +
+    ".ws-play{position:absolute;inset-inline-end:6px;top:6px;width:30px;height:30px;border-radius:50%;" +
+      "background:rgba(10,21,18,.72);display:flex;align-items:center;justify-content:center;color:#f4efe2}" +
+    ".ws-play svg{width:15px;height:15px}" +
     ".ws-card span{display:block;padding:8px 9px 9px;font-size:12px;color:var(--ink,#152620);line-height:1.5}" +
     ".ws-card i{display:block;font-style:normal;font-size:10.5px;color:var(--muted,#61756b);margin-top:2px}" +
     ".ws-note{margin:14px 2px 0;font-size:11.5px;color:var(--muted,#61756b);line-height:1.9}" +
-    ".ws-load{padding:26px 10px;text-align:center;color:var(--muted,#61756b);font-size:13px}";
+    ".ws-load{padding:26px 10px;text-align:center;color:var(--muted,#61756b);font-size:13px}" +
+    /* player */
+    ".wsp{position:fixed;inset:0;z-index:9999;background:#07100d;display:flex;flex-direction:column;" +
+      "padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}" +
+    ".wsp-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 10px}" +
+    ".wsp-t{color:#f4efe2;font-size:14px;font-weight:700}" +
+    ".wsp-x{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#f4efe2;" +
+      "font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}" +
+    ".wsp-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}" +
+    ".wsp video{width:100%;max-height:100%;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:16px}" +
+    ".wsp-info{padding:12px 2px 0;text-align:center}" +
+    ".wsp-text{font-family:'Noto Naskh Arabic',serif;color:#f4efe2;font-size:17px;margin:0 0 4px;line-height:1.6}" +
+    ".wsp-meta{color:rgba(244,239,226,.62);font-size:12px}" +
+    ".wsp-acts{display:flex;gap:8px;padding:12px 2px 0}" +
+    ".wsp-acts .ws-btn-main{background:#0e6a5b}" +
+    ".wsp-acts .ws-btn-alt{background:rgba(255,255,255,.12);color:#f4efe2}";
 
   function injectCss() {
     if (document.getElementById(CSS_ID)) return;
@@ -61,16 +81,16 @@
     var day = ("0" + d.getDate()).slice(-2);
     return d.getFullYear() + "-" + m + "-" + day;
   }
-  function todayVideo(list) {
-    var t = isoToday();
-    for (var i = 0; i < list.length; i++) { if (list[i].date === t) return list[i]; }
-    return list[dayIndex(list.length)];
-  }
   function dayIndex(n) {
     var d = new Date();
     var start = new Date(d.getFullYear(), 0, 0);
     var day = Math.floor((d - start) / 86400000);
     return ((day % n) + n) % n;
+  }
+  function todayVideo(list) {
+    var t = isoToday();
+    for (var i = 0; i < list.length; i++) { if (list[i].date === t) return list[i]; }
+    return list[dayIndex(list.length)];
   }
 
   function typeLabel(t) {
@@ -80,10 +100,10 @@
     if (t === "dua") return "دعاء";
     return "وِرد";
   }
-
-  function downloadName(v) {
-    return "wird-status-" + v.id + ".mp4";
+  function vid(v) {
+    return v.id || v.date || String(v.file || "").replace(/^.*wird-status-/, "").replace(/\.mp4$/, "");
   }
+  function fileName(v) { return "wird-status-" + vid(v) + ".mp4"; }
 
   function canShareFiles() {
     try { return !!(navigator.canShare && navigator.share); } catch (e) { return false; }
@@ -92,7 +112,7 @@
   function shareVideo(v) {
     var url = BASE + v.file;
     fetch(url).then(function (r) { return r.blob(); }).then(function (b) {
-      var f = new File([b], downloadName(v), { type: "video/mp4" });
+      var f = new File([b], fileName(v), { type: "video/mp4" });
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
         return navigator.share({ files: [f], title: v.title || "وِرد" });
       }
@@ -102,6 +122,87 @@
     });
   }
 
+  function downloadLink(v, cls, label) {
+    var a = document.createElement("a");
+    a.className = "ws-btn " + cls;
+    a.href = BASE + v.file;
+    a.setAttribute("download", fileName(v));
+    a.textContent = label;
+    return a;
+  }
+
+  /* ---------- شاشة المشاهدة ---------- */
+  function closePlayer() {
+    if (!player) return;
+    var v = player.querySelector("video");
+    if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
+    player.remove();
+    player = null;
+    document.body.style.overflow = "";
+    if (history.state && history.state.wirdStatus) {
+      try { history.back(); } catch (e) {}
+    }
+  }
+
+  function openPlayer(v) {
+    injectCss();
+    if (player) closePlayer();
+    var wrap = el("div", "wsp");
+    var top = el("div", "wsp-top");
+    top.appendChild(el("div", "wsp-t", "وِرد الحالة"));
+    var x = el("button", "wsp-x", "✕");
+    x.type = "button";
+    x.setAttribute("aria-label", "إغلاق");
+    x.addEventListener("click", closePlayer);
+    top.appendChild(x);
+    wrap.appendChild(top);
+
+    var stage = el("div", "wsp-stage");
+    var vid = document.createElement("video");
+    vid.src = BASE + v.file;
+    vid.poster = BASE + v.poster;
+    vid.controls = true;
+    vid.playsInline = true;
+    vid.setAttribute("playsinline", "");
+    vid.setAttribute("webkit-playsinline", "");
+    vid.autoplay = true;
+    vid.preload = "auto";
+    stage.appendChild(vid);
+    wrap.appendChild(stage);
+
+    var info = el("div", "wsp-info");
+    info.appendChild(el("p", "wsp-text", v.title || ""));
+    info.appendChild(el("div", "wsp-meta", (v.meta || "") + (v.audio ? " · بصوت" : " · بدون صوت")));
+    wrap.appendChild(info);
+
+    var acts = el("div", "wsp-acts");
+    acts.appendChild(downloadLink(v, "ws-btn-main", "نزّل الفيديو"));
+    if (canShareFiles()) {
+      var sh = el("button", "ws-btn ws-btn-alt", "شارك");
+      sh.type = "button";
+      sh.addEventListener("click", function () { shareVideo(v); });
+      acts.appendChild(sh);
+    }
+    wrap.appendChild(acts);
+
+    document.body.appendChild(wrap);
+    document.body.style.overflow = "hidden";
+    player = wrap;
+    try { vid.play().catch(function () {}); } catch (e) {}
+    try { history.pushState({ wirdStatus: 1 }, ""); } catch (e) {}
+  }
+
+  window.addEventListener("popstate", function () {
+    if (player) {
+      var v = player.querySelector("video");
+      if (v) { try { v.pause(); } catch (e) {} }
+      player.remove();
+      player = null;
+      document.body.style.overflow = "";
+    }
+  });
+
+  /* ---------- الواجهة ---------- */
   function heroCard(v) {
     var wrap = el("div", "ws-hero");
     wrap.appendChild(el("div", "ws-hero-badge", "فيديو النهارده"));
@@ -120,18 +221,13 @@
     info.appendChild(el("div", "ws-hero-m", (v.meta || "") + (v.audio ? " · بصوت" : " · بدون صوت")));
 
     var acts = el("div", "ws-acts");
-    var dl = document.createElement("a");
-    dl.className = "ws-btn ws-btn-main";
-    dl.href = BASE + v.file;
-    dl.setAttribute("download", downloadName(v));
-    dl.textContent = "نزّل فيديو النهارده";
-    acts.appendChild(dl);
-
+    var open = el("button", "ws-btn ws-btn-main", "شوف الفيديو");
+    open.type = "button";
+    open.addEventListener("click", function () { openPlayer(v); });
+    acts.appendChild(open);
     if (canShareFiles()) {
-      var sh = document.createElement("button");
+      var sh = el("button", "ws-btn ws-btn-alt", "شارك");
       sh.type = "button";
-      sh.className = "ws-btn ws-btn-alt";
-      sh.textContent = "شارك";
       sh.addEventListener("click", function () { shareVideo(v); });
       acts.appendChild(sh);
     }
@@ -140,18 +236,22 @@
     return wrap;
   }
 
+  var PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+
   function card(v) {
-    var a = el("a", "ws-card");
-    a.href = BASE + v.file;
-    a.setAttribute("download", downloadName(v));
+    var b = el("button", "ws-card");
+    b.type = "button";
+    b.setAttribute("aria-label", "شوف " + (v.title || "الفيديو"));
     var img = document.createElement("img");
     img.src = BASE + v.poster;
-    img.alt = v.title || "";
+    img.alt = "";
     img.loading = "lazy";
-    a.appendChild(img);
-    a.appendChild(el("b", "", typeLabel(v.type)));
-    a.appendChild(el("span", "", (v.title || "") + "<i>" + (v.meta || "") + "</i>"));
-    return a;
+    b.appendChild(img);
+    b.appendChild(el("b", "", typeLabel(v.type)));
+    b.appendChild(el("span", "ws-play", PLAY_ICON));
+    b.appendChild(el("span", "", (v.title || "") + "<i>" + (v.meta || "") + "</i>"));
+    b.addEventListener("click", function () { openPlayer(v); });
+    return b;
   }
 
   function render(list) {
@@ -166,15 +266,24 @@
     wrap.appendChild(heroCard(todayVideo(list)));
 
     wrap.appendChild(el("div", "ws-head", '<div class="ws-title" style="font-size:16px">كل الفيديوهات</div>' +
-      '<div class="ws-sub">دوس على أي فيديو ينزّل</div>'));
+      '<div class="ws-sub">دوس على أي فيديو تشوفه</div>'));
     var grid = el("div", "ws-grid");
     list.forEach(function (v) { grid.appendChild(card(v)); });
     wrap.appendChild(grid);
     wrap.appendChild(el("div", "ws-note",
-      "الفيديوهات بمقاس الحالة ٩:١٦ وجاهزة للنشر. نزّل الفيديو من هنا وارفعه حالة من واتساب."));
+      "الفيديوهات بمقاس الحالة ٩:١٦. شوف الفيديو الأول، وبعدين نزّله من شاشة المشاهدة وارفعه حالة من واتساب."));
 
     root.innerHTML = "";
     root.appendChild(wrap);
+
+    // deep link: #v03 opens that video (used for testing)
+    var m = /^#v(\d{2})$/.exec(location.hash || "");
+    if (m) {
+      for (var i = 0; i < list.length; i++) {
+        var id = vid(list[i]);
+        if (id === "v" + m[1] || id === m[1] || id.slice(-2) === m[1]) { openPlayer(list[i]); break; }
+      }
+    }
   }
 
   function load() {
@@ -195,7 +304,7 @@
       });
   }
 
-  window.WirdStatusVideos = { load: load, render: render };
+  window.WirdStatusVideos = { load: load, render: render, open: openPlayer };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", load);
   } else {
