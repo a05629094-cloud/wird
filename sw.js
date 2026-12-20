@@ -9,7 +9,7 @@
    up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v17';
+const CACHE = 'wird-v18';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
 const ASSETS = ['./', './index.html', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
@@ -100,7 +100,7 @@ self.addEventListener('fetch', (event) => {
     /[.](js|css)$/.test(new URL(req.url).pathname);
   if (isCode) {
     event.respondWith(
-      fetch(req).then((resp) => {
+      fetch(req, { cache: 'no-cache' }).then((resp) => {
         const copy = resp.clone();
         caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
         return resp;
