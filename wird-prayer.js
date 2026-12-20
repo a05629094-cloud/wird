@@ -153,6 +153,14 @@
     else host.insertBefore(box, host.firstChild);
   }
 
+  /* موديولات الميزات اللي بتتحمّل لوحدها — عشان index.html ما يتلمسش تاني */
+  ["wird-hifz.js"].forEach(function (src) {
+    if (document.querySelector('script[src="' + src + '"]')) return;
+    var sc = document.createElement("script");
+    sc.src = src;
+    document.head.appendChild(sc);
+  });
+
   window.WirdPreSoon = { on: on, setOn: setOn, check: check };
   setInterval(buildSwitch, 1500);
   setInterval(check, 20000);
