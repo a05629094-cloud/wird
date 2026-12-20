@@ -5,9 +5,11 @@
    copy. A first visit with no cache and no network gets a small retry page
    instead of a blank screen, and a slow first download is cut off so the
    loader cannot sit there forever.
+   Scripts and styles are network-first, so a fixed or newly added module shows
+   up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v16';
+const CACHE = 'wird-v17';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
 const ASSETS = ['./', './index.html', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
@@ -91,6 +93,19 @@ self.addEventListener('fetch', (event) => {
       });
     })());
     event.waitUntil(update.catch(() => {}));
+    return;
+  }
+
+  const isCode = req.destination === 'script' || req.destination === 'style' ||
+    /[.](js|css)$/.test(new URL(req.url).pathname);
+  if (isCode) {
+    event.respondWith(
+      fetch(req).then((resp) => {
+        const copy = resp.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+        return resp;
+      }).catch(() => caches.match(req))
+    );
     return;
   }
 
