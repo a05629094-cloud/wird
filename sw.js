@@ -7,10 +7,10 @@
    loader cannot sit there forever.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v15';
+const CACHE = 'wird-v16';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
-const ASSETS = ['./', './index.html', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
+const ASSETS = ['./', './index.html', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +

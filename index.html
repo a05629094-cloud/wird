@@ -1183,12 +1183,18 @@ function initApp(root, options) {
           '<div id="khatma-body"></div>' +
           '<div id="quran-body"></div>' +
         '</section>' +
+        '<section class="wird-view" id="view-status" hidden>' +
+          '<div id="status-body"></div>' +
+        '</section>' +
       '</main>' +
       '<nav class="wird-nav" aria-label="التنقل">' +
         '<button class="wird-nav-btn" type="button" data-tab="sabha">' + WIRD_ICONS.beads + '<span>السبحة</span></button>' +
         '<button class="wird-nav-btn" type="button" data-tab="adhkar">' + WIRD_ICONS.book + '<span>الأذكار</span></button>' +
         '<button class="wird-nav-btn" type="button" data-tab="prayer">' + WIRD_ICONS.clock + '<span>مواقيت الصلاة</span></button>' +
         '<button class="wird-nav-btn" type="button" data-tab="quran">' + WIRD_ICONS.quran + '<span>المصحف</span></button>' +
+        '<button class="wird-nav-btn" type="button" data-tab="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.6" width="16" height="18.8" rx="4"/><path d="M10.4 8.8v6.4l5-3.2z" fill="currentColor" stroke="none"/></svg>' +
+          '<span>وِرد الحالة</span></button>' +
       '</nav>' +
       '<div class="wird-sheet-wrap" id="sheet-wrap" hidden>' +
         '<div class="wird-sheet-bg" data-act="close-sheet"></div>' +
@@ -1207,7 +1213,7 @@ function initApp(root, options) {
     beads: $("beads"), count: $("count"), targetSub: $("target-sub"), styles: $("styles"),
     targets: $("targets"), rounds: $("stat-rounds"), total: $("stat-total"),
     adhkarBody: $("adhkar-body"), adhkarQ: $("adhkar-q"), quranBody: $("quran-body"),
-    viewSabha: $("view-sabha"), viewAdhkar: $("view-adhkar"), viewPrayer: $("view-prayer"), viewQuran: $("view-quran"),
+    viewSabha: $("view-sabha"), viewAdhkar: $("view-adhkar"), viewPrayer: $("view-prayer"), viewQuran: $("view-quran"), viewStatus: $("view-status"),
     pnName: $("pn-name"), pnTime: $("pn-time"), pnCount: $("pn-count"), pnSub: $("pn-sub"),
     pdate: $("pdate"), ptimes: $("ptimes"), cityBtn: $("city-btn"), methodBtn: $("method-btn"),
     sheetWrap: $("sheet-wrap"), sheetBody: $("sheet-body"),
@@ -2103,6 +2109,7 @@ function initApp(root, options) {
     els.viewAdhkar.hidden = state.tab !== "adhkar";
     els.viewPrayer.hidden = state.tab !== "prayer";
     els.viewQuran.hidden = state.tab !== "quran";
+    if (els.viewStatus) els.viewStatus.hidden = state.tab !== "status";
     els.main.scrollTop = 0;
   }
 
@@ -4506,6 +4513,7 @@ function initApp(root, options) {
       if (state.tab === "adhkar") { renderAdhkar(); }
       if (state.tab === "prayer") { paintPrayer(); }
       if (state.tab === "quran") { renderQuran(); }
+      if (state.tab === "status" && window.WirdStatusVideos) { window.WirdStatusVideos.load(); }
     });
   });
   root.addEventListener("keydown", function (e) {
@@ -4551,6 +4559,7 @@ function initApp(root, options) {
 
 initApp(document.getElementById("root"));
 </script>
+<script src="status-videos.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
