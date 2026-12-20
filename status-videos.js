@@ -55,6 +55,17 @@
     return n;
   }
 
+  function isoToday() {
+    var d = new Date();
+    var m = ("0" + (d.getMonth() + 1)).slice(-2);
+    var day = ("0" + d.getDate()).slice(-2);
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+  function todayVideo(list) {
+    var t = isoToday();
+    for (var i = 0; i < list.length; i++) { if (list[i].date === t) return list[i]; }
+    return list[dayIndex(list.length)];
+  }
   function dayIndex(n) {
     var d = new Date();
     var start = new Date(d.getFullYear(), 0, 0);
@@ -152,7 +163,7 @@
     head.appendChild(el("div", "ws-title", "وِرد الحالة"));
     head.appendChild(el("div", "ws-sub", list.length + " فيديو · واحد جديد كل يوم"));
     wrap.appendChild(head);
-    wrap.appendChild(heroCard(list[dayIndex(list.length)]));
+    wrap.appendChild(heroCard(todayVideo(list)));
 
     wrap.appendChild(el("div", "ws-head", '<div class="ws-title" style="font-size:16px">كل الفيديوهات</div>' +
       '<div class="ws-sub">دوس على أي فيديو ينزّل</div>'));
