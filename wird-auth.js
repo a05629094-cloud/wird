@@ -260,6 +260,11 @@
     g.addEventListener("click", googleSignIn);
     panel.appendChild(g);
 
+    var priv = el("a", "display:block;text-align:center;font-size:11.5px;color:var(--muted,#61756b);" +
+      "text-decoration:none;margin-top:2px", "سياسة الخصوصية");
+    priv.href = "privacy.html"; priv.target = "_blank"; priv.rel = "noopener";
+    panel.appendChild(priv);
+
     panel.appendChild(el("div", "flex:1"));
     var who = el("div", "font-size:12px;color:var(--muted,#61756b);text-align:center;line-height:1.8");
     who.id = "wa-user";
@@ -382,6 +387,32 @@
   } else if (token()) {
     setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 600);
   }
+  /* لينك سياسة الخصوصية جوّه شاشة «حول التطبيق» */
+  function patchInfoSheet() {
+    var body = document.getElementById("sheet-body");
+    if (!body) return false;
+    var apply = function () {
+      if (!body.textContent || body.textContent.indexOf("حول التطبيق") < 0) return;
+      if (body.querySelector("#wa-priv-row")) return;
+      var row = el("p", "margin:16px 0 2px;font-size:13px;color:var(--muted,#61756b)", "");
+      row.id = "wa-priv-row";
+      var a = el("a", "color:var(--accent,#0e6a5b);font-weight:700;text-decoration:none", "سياسة الخصوصية");
+      a.href = "privacy.html"; a.target = "_blank"; a.rel = "noopener";
+      row.appendChild(a);
+      body.appendChild(row);
+    };
+    if (!body.__waWatched) {
+      body.__waWatched = true;
+      new MutationObserver(apply).observe(body, { childList: true });
+    }
+    apply();
+    return true;
+  }
+  if (!patchInfoSheet()) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", patchInfoSheet);
+    else setTimeout(patchInfoSheet, 300);
+  }
+
   setInterval(mountButton, 1500);
   setInterval(autoPush, 25000);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountButton);
