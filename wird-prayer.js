@@ -154,7 +154,7 @@
   }
 
   /* موديولات الميزات اللي بتتحمّل لوحدها — عشان index.html ما يتلمسش تاني */
-  ["wird-hifz.js", "wird-themes.js"].forEach(function (src) {
+  ["wird-hifz.js", "wird-themes.js", "wird-auth.js"].forEach(function (src) {
     if (document.querySelector('script[src="' + src + '"]')) return;
     var sc = document.createElement("script");
     sc.src = src;
