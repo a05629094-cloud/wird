@@ -138,7 +138,9 @@
     var u = panel && panel.querySelector("#wa-user");
     if (!u) return;
     var e = userEmail();
-    u.textContent = e ? ("مسجّل: " + e) : "مش مسجّل — التطبيق شغال عادي من غير حساب.";
+    if (e) u.textContent = "مسجّل: " + e;
+    else if (token()) u.textContent = "مسجّل بحساب جوجل — بياناتك بتتزامن.";
+    else u.textContent = "مش مسجّل — التطبيق شغال عادي من غير حساب.";
   }
   function paintUserState() {
     var out = panel && panel.querySelector("#wa-out");
@@ -377,6 +379,8 @@
   }
   if (takeHashSession()) {
     setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 300);
+  } else if (token()) {
+    setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 600);
   }
   setInterval(mountButton, 1500);
   setInterval(autoPush, 25000);
