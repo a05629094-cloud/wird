@@ -63,6 +63,25 @@
   }
   function signOut() { saveSession(null); paintUserState(); status("خروج تمام."); }
 
+  function googleSignIn() {
+    var back = location.origin + location.pathname;
+    location.href = SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back);
+  }
+
+  function takeHashSession() {
+    var h = location.hash || "";
+    if (h.indexOf("access_token=") < 0) return false;
+    var q = {};
+    h.replace(/^#/, "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("=");
+      if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1));
+    });
+    if (!q.access_token) return false;
+    saveSession({ access_token: q.access_token, refresh_token: q.refresh_token, email: "", id: "" });
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    return true;
+  }
+
   function localState() {
     try { return JSON.parse(localStorage.getItem(STATE_KEY) || "{}"); } catch (e) { return {}; }
   }
@@ -228,13 +247,10 @@
 
     var g = el("button", "display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;border-radius:14px;" +
       "border:1px solid var(--line,#e4ddcd);background:var(--surface2,#f4eee1);color:inherit;font:inherit;" +
-      "font-weight:700;font-size:14px;cursor:pointer;opacity:.55", "تسجيل بجوجل");
+      "font-weight:700;font-size:14px;cursor:pointer", "تسجيل بجوجل");
     g.type = "button"; g.id = "wa-google";
-    g.disabled = true;
-    g.title = "محتاج تفعيل جوجل من إعدادات المشروع";
+    g.addEventListener("click", googleSignIn);
     panel.appendChild(g);
-    panel.appendChild(el("div", "font-size:11px;color:var(--muted,#61756b);text-align:center;line-height:1.7",
-      "لسه محتاج خطوة تفعيل واحدة من صاحب التطبيق."));
 
     panel.appendChild(el("div", "flex:1"));
     var who = el("div", "font-size:12px;color:var(--muted,#61756b);text-align:center;line-height:1.8");
@@ -352,6 +368,9 @@
       '<path d="M4.6 20c.6-3.6 3.7-5.6 7.4-5.6s6.8 2 7.4 5.6"/></svg>';
     b.addEventListener("click", open);
     actions.insertBefore(b, actions.firstChild);
+  }
+  if (takeHashSession()) {
+    setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 300);
   }
   setInterval(mountButton, 1500);
   setInterval(autoPush, 25000);
