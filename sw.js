@@ -9,7 +9,7 @@
    up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v18';
+const CACHE = 'wird-v19';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
 const ASSETS = ['./', './index.html', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
@@ -44,6 +44,19 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
   })());
 });
+
+function scopePath() {
+  try { return new URL(self.registration.scope).pathname; } catch (e) { return '/wird/'; }
+}
+
+/* الصفحة الرئيسية بس هي اللي بتتخدم من الكاش (index.html).
+   أي صفحة تانية (زي privacy.html) بتتفتح من الشبكة عادي، ومش بتتخزن
+   مكان التطبيق. */
+function isShellRequest(req) {
+  const p = new URL(req.url).pathname;
+  const scope = scopePath();
+  return p === scope || p === scope.replace(/\/$/, '') || p === scope + 'index.html';
+}
 
 function cachedShell() {
   return caches.open(CACHE).then((cache) =>
@@ -80,6 +93,15 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const isDocument = req.mode === 'navigate' || req.destination === 'document';
+  if (isDocument && !isShellRequest(req)) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' }).catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((hit) => hit || new Response(OFFLINE_HTML, {
+          status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        })))
+    );
+    return;
+  }
   if (isDocument) {
     const update = refresh(req);
     event.respondWith((async () => {
