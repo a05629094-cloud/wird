@@ -92,6 +92,12 @@
   }
   function pull() {
     return sb("/auth/v1/user").then(function (u) {
+      var s0 = session();
+      if (s0 && u && u.email && !s0.email) {
+        s0.email = u.email;
+        saveSession(s0);
+        paintUserState();
+      }
       var md = (u && u.user_metadata) || {};
       var remote = md.wird || null;
       if (!remote) return push();
