@@ -139,7 +139,7 @@
       "direction:rtl;font:15px system-ui;overflow:hidden;transition:background .6s");
     root.id = "wa-root";
 
-    var veil = el("div", "position:absolute;inset:0;background:rgba(8,20,16,.62);opacity:1;transition:opacity .7s;pointer-events:none");
+    var veil = el("div", "position:absolute;inset:0;background:rgba(8,20,16,.55);opacity:1;transition:background .7s,opacity .7s;pointer-events:none");
     veil.id = "wa-veil";
     root.appendChild(veil);
 
@@ -149,45 +149,51 @@
     close.addEventListener("click", hide);
     root.appendChild(close);
 
-    var lamp = el("div", "position:absolute;left:6px;top:50%;transform:translateY(-50%);width:96px;" +
-      "display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:filter .5s");
-    lamp.id = "wa-lamp";
-    lamp.appendChild(el("div", "width:40px;height:26px;margin-bottom:-6px;border:3px solid #b0852f;border-bottom:0;" +
-      "border-radius:22px 22px 0 0;opacity:.85"));
-    lamp.appendChild(el("div", "width:46px;height:10px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#e0bd77,#8a6a2f)"));
-    lamp.appendChild(el("div", "width:22px;height:9px;background:#8a6a2f"));
-    var glass = el("div", "position:relative;width:78px;height:100px;border-radius:14px 14px 20px 20px;" +
-      "background:linear-gradient(160deg,rgba(255,247,220,.30),rgba(176,133,47,.10));" +
-      "border:2px solid rgba(176,133,47,.55);box-shadow:inset 0 0 22px rgba(255,255,255,.18);overflow:hidden");
-    glow = el("div", "position:absolute;inset:0;border-radius:14px 14px 20px 20px;opacity:0;transition:opacity .7s;" +
-      "background:radial-gradient(circle at 50% 60%,#ffe9a8 0%,#f3b64a 45%,rgba(243,182,74,.15) 78%)");
-    glass.appendChild(glow);
-    glass.appendChild(el("div", "position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:6px;height:18px;" +
-      "border-radius:3px;background:#6b4b1c;opacity:.5"));
-    lamp.appendChild(glass);
-    lamp.appendChild(el("div", "width:62px;height:13px;border-radius:3px 3px 8px 8px;background:linear-gradient(180deg,#b0852f,#6d5220)"));
+    var stage = el("div", "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;" +
+      "gap:10px;padding:16px 10px;box-sizing:border-box;direction:ltr");
+    stage.id = "wa-stage";
 
-    var cordWrap = el("div", "position:relative;height:96px;width:40px;display:flex;justify-content:center;pointer-events:none");
-    cord = el("div", "position:absolute;top:0;width:3px;height:84px;border-radius:2px;" +
-      "background:linear-gradient(180deg,#c9a35f,#8a6a2f);transform-origin:50% 0;touch-action:none;cursor:grab;" +
-      "pointer-events:auto;transition:transform .45s cubic-bezier(.2,1.7,.45,1)");
+    var lamp = el("div", "position:relative;width:104px;height:196px;flex:0 0 auto");
+    lamp.id = "wa-lamp";
+    lamp.appendChild(el("div", "position:absolute;bottom:0;left:3px;width:80px;height:14px;border-radius:9px;" +
+      "background:linear-gradient(180deg,#c9a35f,#6d5220);box-shadow:0 8px 18px rgba(0,0,0,.28)"));
+    lamp.appendChild(el("div", "position:absolute;bottom:12px;left:41px;width:7px;height:92px;border-radius:4px;" +
+      "background:linear-gradient(180deg,#d7b271,#8a6a2f);transform-origin:bottom center;transform:rotate(-6deg)"));
+    lamp.appendChild(el("div", "position:absolute;top:88px;left:36px;width:17px;height:17px;border-radius:50%;" +
+      "background:radial-gradient(circle at 35% 35%,#e6c98a,#8a6a2f)"));
+    lamp.appendChild(el("div", "position:absolute;top:28px;left:16px;width:74px;height:46px;" +
+      "background:linear-gradient(180deg,#e6c98a,#a8802f);clip-path:polygon(22% 0,78% 0,100% 100%,0 100%)"));
+    lamp.appendChild(el("div", "position:absolute;top:70px;left:16px;width:74px;height:7px;border-radius:4px;" +
+      "background:#f7e3b0;opacity:.6"));
+    glow = el("div", "position:absolute;top:74px;left:4px;width:100px;height:120px;opacity:0;transition:opacity .6s;" +
+      "background:linear-gradient(180deg,rgba(255,232,170,.9),rgba(255,232,170,0));" +
+      "clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);filter:blur(1px);pointer-events:none");
+    lamp.appendChild(glow);
+
+    var cordWrap = el("div", "position:absolute;top:72px;left:0;width:104px;height:120px;pointer-events:none");
+    var cordAnchor = el("div", "position:absolute;top:0;left:50%;width:46px;height:50px;margin-left:-23px;" +
+      "pointer-events:auto;cursor:grab;touch-action:none");
+    cord = el("div", "position:absolute;top:0;left:50%;width:4px;height:74px;margin-left:-2px;border-radius:2px;" +
+      "background:linear-gradient(180deg,#b98f45,#6f5320);transform-origin:50% 0;pointer-events:none;" +
+      "transition:transform .5s cubic-bezier(.2,1.7,.45,1)");
     cord.id = "wa-cord";
-    cord.appendChild(el("div", "position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:12px;height:12px;" +
-      "border-radius:50%;background:#d7ad60;box-shadow:0 2px 6px rgba(0,0,0,.25)"));
-    cordWrap.appendChild(cord);
+    cord.appendChild(el("div", "position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);width:13px;height:13px;" +
+      "border-radius:50%;background:#e0bd77;box-shadow:0 2px 6px rgba(0,0,0,.35)"));
+    cordAnchor.appendChild(cord);
+    cordWrap.appendChild(cordAnchor);
     lamp.appendChild(cordWrap);
-    root.appendChild(lamp);
+    stage.appendChild(lamp);
 
     var hint = el("div", "position:absolute;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);width:120px;" +
-      "text-align:center;font-size:12.5px;color:var(--muted,#61756b);line-height:1.8;transition:opacity .5s", "اشد الحبل");
+      "text-align:center;font-size:12.5px;color:#efe6d2;line-height:1.8;transition:opacity .5s", "اشد الحبل");
     hint.id = "wa-hint";
     root.appendChild(hint);
 
-    panel = el("div", "box-sizing:border-box;position:absolute;top:0;bottom:0;right:0;width:min(74%,318px);background:var(--surface,#fffdf7);" +
-      "border-left:1px solid var(--line,#e4ddcd);box-shadow:-18px 0 40px rgba(20,45,35,.10);" +
-      "padding:calc(env(safe-area-inset-top,0px) + 26px) 18px calc(env(safe-area-inset-bottom,0px) + 20px);" +
-      "display:flex;flex-direction:column;gap:10px;overflow:auto;" +
-      "transform:translateX(105%);transition:transform .6s cubic-bezier(.2,.9,.25,1)");
+    panel = el("div", "box-sizing:border-box;position:relative;width:min(62%,252px);background:var(--surface,#fffdf7);" +
+      "color:var(--ink,#152620);direction:rtl;text-align:right;border:1px solid var(--line,#e4ddcd);border-radius:20px;" +
+      "box-shadow:var(--shadow,0 12px 34px rgba(20,45,35,.10));padding:16px 14px;display:flex;flex-direction:column;gap:9px;" +
+      "max-height:86vh;overflow:auto;opacity:0;transform:translateY(16px) scale(.96);" +
+      "transition:opacity .5s ease,transform .5s cubic-bezier(.2,.9,.25,1)");
     panel.id = "wa-panel";
 
     panel.appendChild(el("div", "font-size:19px;font-weight:800;margin-bottom:2px", "حسابك في وِرد"));
@@ -240,18 +246,19 @@
     out.addEventListener("click", signOut);
     panel.appendChild(out);
 
-    root.appendChild(panel);
+    stage.appendChild(panel);
+    root.appendChild(stage);
+    var host = document.querySelector(".wird-app") || document.body;
+    host.appendChild(root);
 
     bIn.addEventListener("click", function () { submit("in"); });
     bUp.addEventListener("click", function () { submit("up"); });
     pass.addEventListener("keydown", function (e) { if (e.key === "Enter") submit("in"); });
-    lamp.addEventListener("click", function () { if (!lit) light(); });
-    cord.addEventListener("pointerdown", startDrag);
-    cord.addEventListener("pointermove", moveDrag);
-    cord.addEventListener("pointerup", endDrag);
-    cord.addEventListener("pointercancel", endDrag);
+    cordAnchor.addEventListener("pointerdown", startDrag);
+    cordAnchor.addEventListener("pointermove", moveDrag);
+    cordAnchor.addEventListener("pointerup", endDrag);
+    cordAnchor.addEventListener("pointercancel", endDrag);
 
-    document.body.appendChild(root);
     paintUserState();
   }
 
@@ -310,10 +317,10 @@
     if (root) root.style.background = "var(--bg,#f7f3ea)";
     var veil = document.getElementById("wa-veil");
     if (veil) {
-      veil.style.background = "radial-gradient(130% 85% at 16% 50%, rgba(255,232,170,.97) 0%, rgba(247,243,234,.95) 55%, rgba(247,243,234,.98) 100%)";
+      veil.style.background = "radial-gradient(120% 85% at 12% 50%, rgba(255,226,150,.55) 0%, rgba(255,226,150,0) 62%)";
       veil.style.opacity = "1";
     }
-    if (panel) panel.style.transform = "translateX(0)";
+    if (panel) { panel.style.opacity = "1"; panel.style.transform = "translateY(0) scale(1)"; }
   }
 
   function open() {
