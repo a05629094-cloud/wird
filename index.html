@@ -297,10 +297,14 @@ const WIRD_CSS = `
 .wird-page .wird-bismillah{margin:0 0 8px;font-size:.92em;color:var(--muted);text-align:center;}
 .wird-surahhead{text-align:center;margin:4px 0 10px;padding:7px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
 .wird-surahhead .sh-name{font-size:.95em;font-weight:700;color:var(--accent);letter-spacing:.3px;}
-.wird-qtools{display:flex;gap:8px;margin:8px 0 10px;}
-.wird-qtools button{flex:1;min-width:0;padding:9px 6px;border-radius:12px;background:var(--surface2);
+.wird-qtools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px;}
+.wird-qtools button{flex:1 1 calc(33.3% - 6px);min-width:0;padding:9px 6px;border-radius:12px;background:var(--surface2);
   font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .wird-qtools .wird-bmbtn.is-on{background:var(--soft);color:var(--accent);}
+.wird-crow{display:flex;gap:8px;align-items:stretch;}
+.wird-crow .wird-pick{flex:1;min-width:0;}
+.wird-cdel{flex:0 0 auto;width:44px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:15px;cursor:pointer;}
+.wird-addbtn{width:100%;margin:12px 0 4px;padding:12px;border-radius:14px;border:1px dashed var(--line);background:transparent;color:var(--accent);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;}
 .wird-ribbon{position:absolute;top:0;left:50%;transform:translateX(-50%);width:24px;height:44px;z-index:2;
   background:linear-gradient(180deg,var(--accent),var(--accent2));
   clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);
@@ -715,6 +719,7 @@ const WIRD_CSS = `
 .wird-hit:active{border-color:var(--accent);}
 .hit-ref{font-size:11px;font-weight:700;color:var(--accent);}
 .hit-text{font-family:var(--font-dua);font-size:15px;line-height:1.9;color:var(--ink);}
+.wird-hit mark,.hit-text mark,.wird-item-text mark{background:rgba(215,173,96,.38);color:inherit;border-radius:4px;padding:0 1px;}
 .hit-page{font-size:10.5px;color:var(--muted);}
 
 .wird-hifz{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);}
@@ -1065,6 +1070,15 @@ function initApp(root, options) {
     khatmaHistory: []
   };
   let state = Object.assign({}, DEFAULT_STATE, store.get() || {});
+  if (!Array.isArray(state.custom)) state.custom = [];
+  function registerCustom() {
+    state.custom.forEach(function (c) {
+      if (!c || !c.id) return;
+      ALL[c.id] = { id: c.id, text: c.text, target: c.target || 33, repeat: c.target || 33,
+        kind: "custom", source: "ذكر خاص بك", custom: true };
+    });
+  }
+  registerCustom();
   if (!ALL[state.activeId]) state.activeId = "subhan";
 
   function save() { store.set(state); }
@@ -1108,6 +1122,7 @@ function initApp(root, options) {
             '<button class="wird-more" type="button" data-act="expand" id="more" hidden>عرض النص كاملًا</button>' +
             '<div class="wird-dhikr-foot">' +
               '<span class="wird-src" id="dhikr-src"></span>' +
+              '<button class="wird-link" type="button" data-act="dhikr-share-cur">صورة الذكر</button>' +
               '<button class="wird-link" type="button" data-act="pick">تغيير الذكر</button>' +
             '</div>' +
           '</div>' +
@@ -1991,6 +2006,132 @@ function initApp(root, options) {
       });
     });
   }
+  /* ---------- صورة الذكر ---------- */
+  function dhikrCanvas(text, label, src) {
+    const W = 1080, PAD = 76, INNER = W - PAD * 2;
+    const fontDua = cssVar("--font-dua", "serif");
+    const fontUi = cssVar("--font-ui", "sans-serif");
+    const c = document.createElement("canvas");
+    const x = c.getContext("2d");
+    x.direction = "rtl";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    let size = 46, lines = [];
+    for (let i = 0; i < 9; i++) {
+      x.font = size + "px " + fontDua;
+      lines = wrapRTL(x, String(text || ""), INNER);
+      if (lines.length * Math.round(size * 1.95) <= 1700) break;
+      size -= 4;
+    }
+    const lineH = Math.round(size * 1.95);
+    const ornY = PAD + 30;
+    const labelY = ornY + 58;
+    const bodyTop = labelY + 52 + lineH / 2;
+    const lastY = bodyTop + (lines.length - 1) * lineH;
+    const srcY = lastY + lineH / 2 + 56;
+    const H = Math.round(srcY + (src ? 54 : 0) + 92 + PAD);
+    c.width = W; c.height = H;
+    x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
+
+    const surface = cssVar("--surface", "#fffdf7"), line = cssVar("--line", "#e6e0d2"),
+      ink = cssVar("--ink", "#14231f"), muted = cssVar("--muted", "#6b7a74"),
+      accent = cssVar("--accent", "#0e6a5b");
+    x.fillStyle = surface; x.fillRect(0, 0, W, H);
+    x.strokeStyle = line; x.lineWidth = 3;
+    const r = 44;
+    x.beginPath();
+    x.moveTo(6 + r, 6);
+    x.lineTo(W - 6 - r, 6); x.quadraticCurveTo(W - 6, 6, W - 6, 6 + r);
+    x.lineTo(W - 6, H - 6 - r); x.quadraticCurveTo(W - 6, H - 6, W - 6 - r, H - 6);
+    x.lineTo(6 + r, H - 6); x.quadraticCurveTo(6, H - 6, 6, H - 6 - r);
+    x.lineTo(6, 6 + r); x.quadraticCurveTo(6, 6, 6 + r, 6);
+    x.closePath(); x.stroke();
+
+    x.strokeStyle = line; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(W / 2 - 186, ornY); x.lineTo(W / 2 - 42, ornY); x.stroke();
+    x.beginPath(); x.moveTo(W / 2 + 42, ornY); x.lineTo(W / 2 + 186, ornY); x.stroke();
+    x.save();
+    x.translate(W / 2, ornY); x.rotate(Math.PI / 4);
+    x.fillStyle = accent; x.globalAlpha = 0.6; x.fillRect(-8, -8, 16, 16);
+    x.restore();
+    x.globalAlpha = 1;
+
+    x.fillStyle = muted;
+    x.font = "30px " + fontUi;
+    x.fillText(label || "ذكر", W / 2, labelY);
+
+    x.fillStyle = ink;
+    x.font = size + "px " + fontDua;
+    for (let i = 0; i < lines.length; i++) x.fillText(lines[i], W / 2, bodyTop + i * lineH);
+
+    if (src) {
+      x.fillStyle = muted;
+      x.font = "26px " + fontUi;
+      x.fillText(src, W / 2, srcY);
+    }
+
+    const footLineY = H - PAD - 58;
+    x.strokeStyle = line; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(PAD + 150, footLineY); x.lineTo(W - PAD - 150, footLineY); x.stroke();
+    x.fillStyle = muted;
+    x.font = "28px " + fontUi;
+    x.fillText("وِرد", W / 2, footLineY + 38);
+    if (BADGE_IMG.complete && BADGE_IMG.naturalWidth) {
+      const bs = 84;
+      x.save();
+      x.globalAlpha = 0.92;
+      x.drawImage(BADGE_IMG, PAD - 10, PAD - 10, bs, bs);
+      x.restore();
+    }
+    return c;
+  }
+  function dhikrPng(it) {
+    return new Promise(function (resolve, reject) {
+      const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+      Promise.resolve(fontsReady).then(function () {
+        try {
+          const label = it.custom ? "ذكر خاص بك" : (it.title || it.catTitle || "ذكر");
+          const src = (it.source || it.src) ? "المصدر: " + (it.source || it.src) : "";
+          const c = dhikrCanvas(it.text, label, src);
+          if (c.toBlob) c.toBlob(function (b) { b ? resolve(b) : reject(new Error("toBlob")); }, "image/png");
+          else {
+            const d = c.toDataURL("image/png");
+            const bin = atob(d.split(",")[1]);
+            const buf = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+            resolve(new Blob([buf], { type: "image/png" }));
+          }
+        } catch (e) { reject(e); }
+      });
+    });
+  }
+  function openDhikrShare(id) {
+    const it = ALL[id] || current();
+    if (!it) return;
+    const label = it.custom ? "ذكر خاص بك" : (it.title || it.catTitle || "ذكر");
+    const html = '<button type="button" class="dc-close" data-act="close-sheet" aria-label="إغلاق"><i></i><i></i></button>' +
+      '<div class="wird-duacard">' +
+        '<div class="dc-head"><div class="dc-orn" aria-hidden="true"><i></i><b></b><i></i></div>' +
+          '<span class="dc-label">' + esc(label) + '</span></div>' +
+        '<div class="dc-body"><div class="sh-wrap">' +
+          '<img class="sh-img" id="dh-img" alt="صورة الذكر" />' +
+          '<p class="sh-note">تُنشأ الصورة على جهازك دون إنترنت.</p></div></div>' +
+        '<div class="dc-foot"><div class="sh-btns">' +
+          '<button type="button" class="dc-go" data-act="share-ayah">مشاركة</button>' +
+          '<button type="button" class="sh-save" data-act="save-ayah">حفظ الصورة</button>' +
+        '</div></div></div>';
+    openSheet(html, function (body) {
+      const img = body.querySelector("#dh-img");
+      const name = "wird-dhikr-" + String(id || "x") + ".png";
+      shareTarget = { s: 0, a: 0, blob: null, label: label, name: name };
+      dhikrPng(it).then(function (blob) {
+        if (!shareTarget) return;
+        shareTarget.blob = blob;
+        img.src = URL.createObjectURL(blob);
+      }).catch(function () { toast("تعذّر إنشاء صورة الذكر"); });
+    }, true);
+  }
+
   function openAyahShare(s, a) {
     const meta = surahMeta(s);
     const label = "سورة " + (meta ? meta.name : s) + " · الآية " + a;
@@ -2009,6 +2150,7 @@ function initApp(root, options) {
           '<button type="button" class="dc-go" data-act="share-ayah">مشاركة</button>' +
           '<button type="button" class="sh-save" data-act="fav-ayah" data-s="' + s + '" data-a="' + a + '">' + (isFav("ayah:" + s + ":" + a) ? "\u2665 في المفضلة" : "\u2661 المفضلة") + '</button>' +
           '<button type="button" class="sh-save" data-act="save-ayah">حفظ</button>' +
+          '<button type="button" class="sh-save" data-act="memorize" data-s="' + s + '" data-a="' + a + '">🎧 كرّر للحفظ</button>' +
         '</div></div></div>';
     openSheet(html, function (body) {
       body.querySelector("#sh-label").textContent = label;
@@ -2403,6 +2545,7 @@ function initApp(root, options) {
       '<div class="dc-foot"><span class="dc-src"></span>' +
       '<span class="dc-repeat"></span>' +
       '<button type="button" class="sh-save" data-act="fav-dua" data-id="' + it.id + '">' + (isFav("dua:" + it.id) ? "\u2665 في المفضلة" : "\u2661 المفضلة") + '</button>' +
+      '<button type="button" class="sh-save" data-act="dhikr-share" data-id="' + it.id + '">صورة الذكر</button>' +
       '<button type="button" class="dc-go" data-act="dc-go" data-id="' + it.id + '">اذهب للسبحة</button>' +
       '</div></div>';
     openSheet(html, function (body) {
@@ -2454,19 +2597,88 @@ function initApp(root, options) {
 
   function openPicker() {
     let html = "<h2>اختر الذكر</h2>";
+    if (state.custom.length) {
+      html += '<div class="wird-cat-sub">أذكارك</div>';
+      state.custom.forEach(function (c) {
+        html += '<div class="wird-crow">' +
+          '<button class="wird-pick' + (c.id === state.activeId ? " is-on" : "") + '" type="button" data-id="' + esc(c.id) + '">' +
+            '<span><span class="wp-t"></span><span class="wp-s">هدف ' + fmt(c.target || 33) + "</span></span>" +
+            '<span class="wird-badge">' + fmt(state.totals[c.id] || 0) + "</span></button>" +
+          '<button class="wird-cdel" type="button" data-del="' + esc(c.id) + '" aria-label="امسح الذكر">✕</button>' +
+        '</div>';
+      });
+    }
     TASBIH.forEach(function (t) {
       html += '<button class="wird-pick' + (t.id === state.activeId ? " is-on" : "") + '" type="button" data-id="' + t.id + '">' +
         '<span><span class="wp-t">' + t.text + '</span><span class="wp-s">' + t.source + "</span></span>" +
         '<span class="wird-badge">' + fmt(state.totals[t.id] || 0) + "</span></button>";
     });
+    html += '<button type="button" class="wird-addbtn" id="cz-add">＋ أضف ذكر من عندك</button>';
     html += '<p class="wird-note">اختر ذكرًا من السبحة، أو افتح أي ذكر من قسم <b>الأذكار</b> ليُعدّ بنفس العدّاد.</p>';
     openSheet(html, function (body) {
+      state.custom.forEach(function (c) {
+        const row = body.querySelector('.wird-pick[data-id="' + c.id + '"]');
+        if (row) { const t = row.querySelector(".wp-t"); if (t) t.textContent = c.text; }
+      });
       Array.prototype.forEach.call(body.querySelectorAll(".wird-pick"), function (b) {
         b.addEventListener("click", function () {
           openItem(b.getAttribute("data-id"));
           closeSheet();
         });
       });
+      Array.prototype.forEach.call(body.querySelectorAll(".wird-cdel"), function (b) {
+        b.addEventListener("click", function () {
+          const id = b.getAttribute("data-del");
+          state.custom = state.custom.filter(function (c) { return c.id !== id; });
+          delete ALL[id];
+          if (state.activeId === id) { state.activeId = "subhan"; state.target = 33; }
+          save(); paintCounter(); openPicker();
+          toast("اتمسح الذكر");
+        });
+      });
+      const add = body.querySelector("#cz-add");
+      if (add) add.addEventListener("click", openCustomForm);
+    });
+  }
+
+  function openCustomForm() {
+    const html = "<h2>أضف ذكر من عندك</h2>" +
+      '<textarea id="cz-text" rows="3" maxlength="300" placeholder="اكتب الذكر هنا…" ' +
+        'style="width:100%;box-sizing:border-box;font-family:var(--font-dua);font-size:18px;line-height:1.9;' +
+        'padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>' +
+      '<div class="wird-row"><span>الهدف</span><div class="wird-seg" id="cz-t">' +
+        '<button type="button" data-t="33">33</button><button type="button" data-t="99">99</button><button type="button" data-t="100">100</button>' +
+      "</div></div>" +
+      '<p class="wird-note">الذكر بيتحفظ على جهازك، وتلاقيه في «تغيير الذكر» تحت أذكارك.</p>' +
+      '<button type="button" class="dc-go" id="cz-save">حفظ الذكر</button>';
+    openSheet(html, function (body) {
+      let t = 33;
+      const seg = body.querySelector("#cz-t");
+      const paint = function () {
+        Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("is-on", +b.getAttribute("data-t") === t); });
+      };
+      paint();
+      seg.addEventListener("click", function (e) {
+        const b = e.target.closest("button[data-t]");
+        if (!b) return;
+        t = +b.getAttribute("data-t");
+        paint();
+      });
+      body.querySelector("#cz-save").addEventListener("click", function () {
+        const txt = (body.querySelector("#cz-text").value || "").trim();
+        if (txt.length < 2) { toast("اكتب الذكر الأول"); return; }
+        const id = "cz" + Date.now().toString(36);
+        state.custom.push({ id: id, text: txt, target: t, at: Date.now() });
+        ALL[id] = { id: id, text: txt, target: t, repeat: t, kind: "custom", source: "ذكر خاص بك", custom: true };
+        state.activeId = id;
+        state.target = t;
+        save();
+        closeSheet();
+        paintCounter();
+        paintTabs();
+        toast("اتحفظ الذكر — يلا نعدّ");
+      });
+      setTimeout(function () { try { body.querySelector("#cz-text").focus(); } catch (e) {} }, 90);
     });
   }
 
@@ -2714,22 +2926,32 @@ function initApp(root, options) {
     const q = (state.adhkarQ || "").trim();
     body.innerHTML = "";
     if (q) {
+      const words = normAr(q).split(" ").filter(function (w) { return w.length > 0; });
+      const alts = normAlt(q).split(" ").filter(function (w) { return w.length > 0; });
       const hits = [];
       hisnChapters().forEach(function (c) {
+        const nName = normAr(c.name);
+        const nameHit = words.length > 0 && words.every(function (w) { return nName.indexOf(w) >= 0; });
         c.items.forEach(function (it) {
-          if (it.text.indexOf(q) >= 0 || c.name.indexOf(q) >= 0) hits.push({ c: c, it: it });
+          const nText = normAr(it.text);
+          const nAlt = normAlt(it.text);
+          const ok = words.length > 0 && words.every(function (w, i) {
+            const w2 = alts[i] || w;
+            return nText.indexOf(w) >= 0 || nAlt.indexOf(w) >= 0 || nText.indexOf(w2) >= 0 || nAlt.indexOf(w2) >= 0;
+          });
+          if (ok || nameHit) hits.push({ c: c, it: it });
         });
       });
       if (!hits.length) {
-        body.innerHTML = '<p class="wird-empty">لا نتائج لـ «' + esc(q) + '»</p>';
+        body.innerHTML = '<p class="wird-empty">مفيش نتيجة لـ «' + esc(q) + '» — جرّب كلمة أقل أو مختلفة.</p>';
         return;
       }
       const head = document.createElement("div");
       head.className = "wird-cat-sub";
-      head.textContent = hits.length + " نتيجة";
+      head.textContent = hits.length + " نتيجة" + (hits.length > 120 ? " — أول ١٢٠" : "");
       body.appendChild(head);
       hits.slice(0, 120).forEach(function (h) {
-        body.appendChild(itemCard(h.it, h.c.name));
+        body.appendChild(itemCard(h.it, h.c.name, q));
       });
       return;
     }
@@ -2779,7 +3001,7 @@ function initApp(root, options) {
     });
   }
 
-  function itemCard(it, chapterName) {
+  function itemCard(it, chapterName, q) {
     const card = document.createElement("article");
     card.className = "wird-item";
     card.setAttribute("role", "button");
@@ -2797,7 +3019,7 @@ function initApp(root, options) {
     head.appendChild(badge);
     const p = document.createElement("p");
     p.className = "wird-item-text";
-    p.textContent = it.text;
+    if (q) p.innerHTML = hlAr(it.text, q); else p.textContent = it.text;
     const foot = document.createElement("div");
     foot.className = "wird-item-foot";
     const src = document.createElement("span");
@@ -2963,7 +3185,19 @@ function initApp(root, options) {
     hb.className = "wird-hifzbtn" + (state.hifzMode ? " is-on" : "");
     hb.setAttribute("data-act", "hifz-toggle");
     hb.textContent = state.hifzMode ? "إخفاء وضع الحفظ" : "وضع الحفظ";
+    const qsb = document.createElement("button");
+    qsb.type = "button";
+    qsb.className = "wird-jumpbtn";
+    qsb.setAttribute("data-act", "qsearch");
+    qsb.textContent = "بحث في المصحف";
+    const qpb = document.createElement("button");
+    qpb.type = "button";
+    qpb.className = "wird-jumpbtn";
+    qpb.setAttribute("data-act", "qshare");
+    qpb.textContent = "صورة الصفحة";
     tools.appendChild(hb);
+    tools.appendChild(qsb);
+    tools.appendChild(qpb);
     body.appendChild(tools);
 
     const sheet = document.createElement("div");
@@ -3070,6 +3304,56 @@ function initApp(root, options) {
       .trim();
   }
   function normAlt(s) { return normAr(s, false).replace(/\u0648\u0647/g, "\u0627\u0647"); }
+  function arIndexMap(s) {
+    let out = "", map = [];
+    const strip = /[\u064B-\u0652\u0670\u0640\u06D6-\u06ED\u08F0-\u08F2]/;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charAt(i);
+      if (strip.test(c)) continue;
+      let m = c;
+      if (/[\u0671\u0622\u0623\u0625\u0627]/.test(c)) m = "\u0627";
+      else if (c === "\u0649" || c === "\u0626") m = "\u064A";
+      else if (c === "\u0624") m = "\u0648";
+      else if (c === "\u0629") m = "\u0647";
+      else if (!/[\u0621-\u064A\s]/.test(c)) m = " ";
+      out += m; map.push(i);
+    }
+    return { out: out, map: map };
+  }
+  function hlAr(text, q) {
+    const src = String(text || "");
+    if (!q) return esc(src);
+    const words = String(q).split(/\s+/).filter(Boolean).map(function (w) { return normAr(w); }).filter(function (w) { return w.length > 1; });
+    if (!words.length) return esc(src);
+    const idx = arIndexMap(src);
+    const hays = [idx.out, idx.out.replace(/\u0648\u0647/g, "\u0627\u0647")];
+    const spans = [];
+    words.forEach(function (w) {
+      hays.forEach(function (hay) {
+        let from = 0, at;
+        while ((at = hay.indexOf(w, from)) >= 0) {
+          const s0 = idx.map[at], s1 = idx.map[at + w.length - 1];
+          if (s0 != null && s1 != null) spans.push([s0, s1 + 1]);
+          from = at + w.length;
+        }
+      });
+    });
+    if (!spans.length) return esc(src);
+    spans.sort(function (a, b) { return a[0] - b[0]; });
+    const merged = [];
+    spans.forEach(function (sp) {
+      const last = merged[merged.length - 1];
+      if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]);
+      else merged.push([sp[0], sp[1]]);
+    });
+    let html = "", pos = 0;
+    merged.forEach(function (sp) {
+      html += esc(src.slice(pos, sp[0])) + "<mark>" + esc(src.slice(sp[0], sp[1])) + "</mark>";
+      pos = sp[1];
+    });
+    html += esc(src.slice(pos));
+    return html;
+  }
   function normQuery(w) {
     return [normAr(w, false), normAlt(w)];
   }
@@ -3224,7 +3508,7 @@ function initApp(root, options) {
       ref.textContent = (m ? m.name : h.s) + " · " + h.a;
       const txt = document.createElement("span");
       txt.className = "hit-text";
-      txt.textContent = h.t;
+      txt.innerHTML = hlAr(h.t, state.quranQ || "");
       const pg = document.createElement("span");
       pg.className = "hit-page";
       pg.textContent = "ص " + (pm[h.s + ":" + h.a] || "");
@@ -4553,6 +4837,13 @@ function initApp(root, options) {
       if (it) openItem(id);
     }
     else if (act === "qjump") openJump();
+    else if (act === "qsearch") { if (window.WirdQuran && window.WirdQuran.focusSearch) window.WirdQuran.focusSearch(); }
+    else if (act === "qshare") { if (window.WirdQuran && window.WirdQuran.sharePage) window.WirdQuran.sharePage(state.quranPage || 1); }
+    else if (act === "memorize") {
+      const ms = +el.getAttribute("data-s"), ma = +el.getAttribute("data-a");
+      closeSheet();
+      setTimeout(function () { if (window.WirdQuran && window.WirdQuran.openMemorize) window.WirdQuran.openMemorize(ms, ma); }, 80);
+    }
     else if (act === "qminus") { state.quranSize = Math.max(16, (state.quranSize || 22) - 2); save(); renderQuran(); }
     else if (act === "qplus") { state.quranSize = Math.min(34, (state.quranSize || 22) + 2); save(); renderQuran(); }
     else if (act === "daily-tick") {
@@ -4569,6 +4860,8 @@ function initApp(root, options) {
     else if (act === "aotd") openAyahShare(+el.getAttribute("data-s"), +el.getAttribute("data-a"));
     else if (act === "adhan") toggleAdhan();
     else if (act === "share-ayah") shareAyahImage();
+    else if (act === "dhikr-share") openDhikrShare(el.getAttribute("data-id") || state.activeId);
+    else if (act === "dhikr-share-cur") openDhikrShare(state.activeId);
     else if (act === "save-ayah") saveAyahImage();
     else if (act === "khatma-toggle") { state.khatmaOpen = !state.khatmaOpen; save(); renderKhatma(); }
     else if (act === "khatma-plan") openKhatmaPlan();
@@ -4634,6 +4927,14 @@ function initApp(root, options) {
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("focus", onVisible);
 
+  /* ---------- نقاط دخول لوحدة المصحف (wird-quran.js) ---------- */
+  window.WIRD_GOTO_AYAH = function (s, a) { try { goToAyah(s, a); } catch (e) {} };
+  window.WIRD_MARK_HIFZ = function (s, a) {
+    try { state.hifz[s + ":" + a] = true; save(); if (state.tab === "quran") renderQuran(); } catch (e) {}
+  };
+  window.WIRD_IS_HIFZ = function (s, a) { try { return !!state.hifz[s + ":" + a]; } catch (e) { return false; } };
+  window.WIRD_OPEN_AYAH = function (s, a) { try { openAyahShare(s, a); } catch (e) {} };
+
   return {
     destroy: function () {
       clearInterval(tick);
@@ -4646,6 +4947,9 @@ function initApp(root, options) {
 }
 
 window.WIRD_OPEN_AYAH = function (s, a) { try { openAyahShare(s, a); } catch (e) {} };
+window.WIRD_GOTO_AYAH = function (s, a) { try { goToAyah(s, a); } catch (e) {} };
+window.WIRD_MARK_HIFZ = function (s, a) { try { state.hifz[s + ":" + a] = true; save(); if (state.tab === "quran") renderQuran(); } catch (e) {} };
+window.WIRD_IS_HIFZ = function (s, a) { try { return !!state.hifz[s + ":" + a]; } catch (e) { return false; } };
 initApp(document.getElementById("root"));
 </script>
 <script src="status-videos.js"></script>
