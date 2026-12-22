@@ -9,10 +9,10 @@
    up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v22';
+const CACHE = 'wird-v23';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
-const ASSETS = ['./', './index.html', './install-app.js?v=1', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15'];
+const ASSETS = ['./', './index.html', './install-app.js?v=1', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15', './wird-notify.js?v=1', './wird-plus.js?v=1', './wird-group.js?v=1', './wird-recite.js?v=1', './wird-share.js?v=1'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -141,4 +141,123 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+});
+
+/* =====================================================================
+   تنبيهات وِرد — الجدول بيتحفظ في كاش "wird-sched" والصفحة بتكتبه.
+   الـ SW بيقراه في وقته وبيبعت الإشعار، فالتنبيه بيوصل والتطبيق مش مفتوح
+   (لما كروم يسمح بالـ periodic background sync).
+   ===================================================================== */
+const SCHED_CACHE = 'wird-sched';
+const SCHED_ENTRY = '/__wird/schedule.json';
+const DUE_WINDOW_MS = 5 * 3600 * 1000;
+
+function schedDayKey(d) {
+  const t = d || new Date();
+  return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+}
+
+async function readSched() {
+  try {
+    const c = await caches.open(SCHED_CACHE);
+    const hit = await c.match(SCHED_ENTRY);
+    if (!hit) return null;
+    return await hit.json();
+  } catch (e) { return null; }
+}
+async function writeSched(obj) {
+  try {
+    const c = await caches.open(SCHED_CACHE);
+    await c.put(SCHED_ENTRY, new Response(JSON.stringify(obj), {
+      headers: { 'Content-Type': 'application/json' }
+    }));
+  } catch (e) {}
+}
+function minutesOf(hhmm) {
+  const p = String(hhmm || '0:0').split(':');
+  return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+}
+
+async function checkAndNotify() {
+  const sched = await readSched();
+  if (!sched || !sched.on || !Array.isArray(sched.items) || !sched.items.length) return 0;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const today = schedDayKey(now);
+  sched.shown = sched.shown || {};
+  let sent = 0;
+  for (const it of sched.items) {
+    const key = today + ':' + it.id;
+    if (sched.shown[key]) continue;
+    const due = minutesOf(it.time);
+    const late = nowMin - due;
+    if (late < 0 || late > 300) continue;
+    try {
+      await self.registration.showNotification(it.title, {
+        body: it.body,
+        icon: './icon-192.png',
+        badge: './favicon-192.png',
+        tag: 'wird-' + it.id,
+        dir: 'rtl',
+        lang: 'ar',
+        renotify: false,
+        data: { url: it.url || './' }
+      });
+      sched.shown[key] = 1;
+      sent++;
+    } catch (e) {}
+  }
+  if (sent) {
+    const keys = Object.keys(sched.shown).sort();
+    if (keys.length > 60) keys.slice(0, keys.length - 60).forEach((k) => { delete sched.shown[k]; });
+    await writeSched(sched);
+  }
+  return sent;
+}
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'wird-daily') event.waitUntil(checkAndNotify());
+});
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'wird-check') event.waitUntil(checkAndNotify());
+});
+
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type === 'wird-check') event.waitUntil(checkAndNotify());
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (e) {}
+  const title = payload.title || 'وِرد';
+  const body = payload.body || 'افتح وِرد وكمّل وردك.';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: body,
+    icon: './icon-192.png',
+    badge: './favicon-192.png',
+    tag: payload.tag || 'wird-push',
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: payload.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  let abs = target;
+  try { abs = new URL(target, self.registration.scope).href; } catch (e) {}
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url && c.url.indexOf(self.registration.scope) === 0) {
+        try { await c.focus(); } catch (e) {}
+        if (c.navigate && target !== './') { try { await c.navigate(abs); } catch (e) {} }
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(abs);
+  })());
 });
