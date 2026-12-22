@@ -269,7 +269,19 @@
     var anchor = view.querySelector("#streak") || view.firstChild;
     view.insertBefore(card, anchor);
 
-    // زرار صغير دايم تحت السلسلة
+    if (document.getElementById("ws-mini")) document.getElementById("ws-mini").style.display = "none";
+  }
+
+  /* زرار «انشر تقدمي» دايم موجود تحت السلسلة */
+  function mountMini() {
+    var view = document.getElementById("view-sabha");
+    if (!view || document.getElementById("ws-mini")) return;
+    if (!document.getElementById("ws-css")) {
+      var st = document.createElement("style");
+      st.id = "ws-css";
+      st.textContent = CSS;
+      document.head.appendChild(st);
+    }
     var mini = document.createElement("button");
     mini.type = "button";
     mini.className = "ws-mini";
@@ -278,7 +290,7 @@
     mini.textContent = "📤 انشر تقدمي";
     var streak = view.querySelector("#streak");
     if (streak && streak.parentNode) streak.parentNode.insertBefore(mini, streak.nextSibling);
-    if (document.getElementById("ws-week")) mini.style.display = "none";
+    else view.insertBefore(mini, view.firstChild);
   }
 
   function shouldShow() {
@@ -308,6 +320,7 @@
   }, true);
 
   function boot() {
+    mountMini();
     if (!shouldShow()) return;
     setTimeout(function () {
       mount();
