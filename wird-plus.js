@@ -342,7 +342,7 @@
     if (document.getElementById("wird-statusfeed-loader")) return;
     var s = document.createElement("script");
     s.id = "wird-statusfeed-loader";
-    s.src = "wird-statusfeed.js?v=49";
+    s.src = "wird-statusfeed.js?v=50";
     s.defer = true;
     document.head.appendChild(s);
   } catch (e) {}

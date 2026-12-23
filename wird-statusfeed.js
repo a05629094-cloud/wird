@@ -706,6 +706,13 @@
       .catch(function () { return null; });
   }
   function isAutoName(p) { return !p || !p.username || /^wird_[0-9a-f]{8}$/i.test(p.username); }
+  function cleanName(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+  function nameOk(n) {
+    if (!n || n.length < 2 || n.length > 24) return false;
+    if (!/^[A-Za-z0-9\u0600-\u06FF ._'-]+$/.test(n)) return false;
+    if (!/[A-Za-z0-9\u0600-\u06FF]/.test(n)) return false;
+    return true;
+  }
   function askUsername() {
     if (document.getElementById("wsf-un")) return;
     var sheet = document.createElement("div");
@@ -715,8 +722,8 @@
       '<div style="width:100%;max-width:340px;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px;padding:18px">' +
       '<div id="wsf-un-av" style="display:flex;justify-content:center;margin-bottom:10px;cursor:pointer" title="غيّر صورتك"></div>' +
       '<b style="display:block;font-size:16px;margin-bottom:6px">اسمك وصورتك</b>' +
-      '<p style="margin:0 0 12px;font-size:12.5px;opacity:.75;line-height:1.8">ده اللي هيظهر على تعليقاتك وحالاتك. حروف إنجليزي وأرقام و_ من ٣ لـ٢٠.</p>' +
-      '<input id="wsf-un-in" type="text" maxlength="20" placeholder="username" dir="ltr" style="width:100%;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;background:var(--bg,#faf7f0);color:inherit">' +
+      '<p style="margin:0 0 12px;font-size:12.5px;opacity:.75;line-height:1.8">ده اللي هيظهر على تعليقاتك وحالاتك. حروف عربي أو إنجليزي أو أرقام، وتقدر تستخدم مسافة و . _ - ’ — من ٢ لـ٢٤ حرف.</p>' +
+      '<input id="wsf-un-in" type="text" maxlength="24" placeholder="اكتب اسمك" dir="auto" style="width:100%;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;background:var(--bg,#faf7f0);color:inherit">' +
       '<div id="wsf-un-err" style="font-size:11.5px;color:#b3261e;padding:6px 2px 0;min-height:14px"></div>' +
       '<button id="wsf-un-save" type="button" style="width:100%;margin-top:6px;border:0;border-radius:12px;padding:12px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">حفظ الاسم</button>' +
       '</div>';
@@ -737,10 +744,14 @@
     }
     paintAv();
     sheet.querySelector("#wsf-un-av").addEventListener("click", pickAvatar);
-    inp.focus();
+    loadProfile().then(function (p) {
+      /* لو عنده اسم حقيقي، بنملأ الخانة بيه عشان يعدّل مش يكتب من الأول — مفيش أي اسم من الإيميل */
+      if (p && p.username && !isAutoName(p) && !inp.value) inp.value = p.username;
+      try { inp.focus(); } catch (e) {}
+    });
     sheet.querySelector("#wsf-un-save").addEventListener("click", function () {
-      var name = (inp.value || "").trim();
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { err.textContent = "الاسم لازم يكون ٣-٢٠ حرف إنجليزي أو رقم أو _"; return; }
+      var name = cleanName(inp.value);
+      if (!nameOk(name)) { err.textContent = "الاسم لازم يكون من ٢ لـ٢٤ حرف — حروف عربي أو إنجليزي أو أرقام، ومسافة و . _ - ’ مسموحين"; return; }
       err.textContent = "";
       var sess = authToken();
       if (!sess || !sess.id) { err.textContent = "سجّل دخولك الأول"; return; }
@@ -748,7 +759,8 @@
         method: "PATCH", headers: { Prefer: "return=representation" },
         body: JSON.stringify({ username: name })
       }).then(function (r) {
-        if (r.status === 409 || r.status === 400) { err.textContent = "الاسم ده محجوز — جرّب غيره"; return; }
+        if (r.status === 409) { err.textContent = "الاسم ده مستخدم، جرّب غيره"; return; }
+        if (r.status === 400) { err.textContent = "الاسم مش مقبول — اتأكد إنه من ٢ لـ٢٤ حرف ومن غير رموز غريبة"; return; }
         if (!r.ok) { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; return; }
         myProfile = { username: name };
         sheet.remove();
