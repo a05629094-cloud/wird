@@ -9,10 +9,10 @@
    up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v64';
+const CACHE = 'wird-v65';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
-const ASSETS = ['./', './index.html', './wird-data.js?v=64', './wird-app.js?v=64', './install-app.js?v=64', './status-videos.js?v=64', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15', './wird-notify.js?v=64', './wird-plus.js?v=64', './wird-statusfeed.js?v=64', './wird-quran.js?v=64', './wird-prayer.js?v=64', './wird-group.js?v=64', './wird-recite.js?v=64', './wird-share.js?v=64'];
+const ASSETS = ['./', './index.html', './wird-data.js?v=65', './wird-app.js?v=65', './install-app.js?v=65', './status-videos.js?v=65', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15', './wird-notify.js?v=65', './wird-plus.js?v=65', './wird-statusfeed.js?v=65', './wird-quran.js?v=65', './wird-prayer.js?v=65', './wird-group.js?v=65', './wird-recite.js?v=65', './wird-share.js?v=65'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
