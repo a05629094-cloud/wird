@@ -31,7 +31,7 @@
     "  background:linear-gradient(0deg,rgba(7,16,13,.88),rgba(7,16,13,0));pointer-events:none;}",
     ".wsf-cap b{display:block;font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.7;font-weight:600;}",
     ".wsf-cap span{display:block;font-size:12px;opacity:.72;margin-top:4px;}",
-    ".wsf-tasbih{position:absolute;inset-inline-start:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:4;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,226,.35);background:rgba(7,16,13,.55);color:#f4efe2;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s ease;}",
+    ".wsf-tasbih{position:absolute;inset-inline-start:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 210px);z-index:4;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,226,.35);background:rgba(7,16,13,.55);color:#f4efe2;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s ease;}",
     ".wsf-tasbih.tap{transform:scale(1.14);background:rgba(14,106,91,.9);}",
     ".wsf-cap .wsf-tag{display:inline-block;pointer-events:auto;color:#8ee0c8;font-weight:700;margin-inline-end:6px;cursor:pointer;}",
     ".wsf-cap .wsf-meta{display:flex;align-items:center;gap:10px;margin-top:6px;pointer-events:auto;}",
@@ -949,6 +949,32 @@
     });
   }
 
+  var FIRST_KEY = "wird.firstrun.v1";
+  function maybeFirstRun() {
+    try { if (localStorage.getItem(FIRST_KEY)) return; } catch (e) { return; }
+    if (document.getElementById("wsf-first")) return;
+    var p = document.createElement("div");
+    p.id = "wsf-first";
+    p.style.cssText = "position:fixed;inset:0;z-index:10008;background:var(--bg,#faf7f0);color:var(--text,#1d2a24);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px;direction:rtl;text-align:center;overflow:auto";
+    var steps = [
+      ["١", "اتفرج على الحالات", "اسحب لفوق للفيديو اللي بعده، ودوس على القلب لو عجبك."],
+      ["٢", "احفظ اللي يعجبك", "المفضلة والتعليقات محفوظة مع حسابك على أي جهاز."],
+      ["٣", "ارفع حالتك", "صوّر فيديو من التطبيق أو اختار من المعرض، وإحنا بنحط شعار وِرد عليه."]
+    ];
+    p.innerHTML = '<div style="font-size:22px;font-weight:800;margin-bottom:18px">أهلاً في تيك وِرد</div>' +
+      steps.map(function (x) {
+        return '<div style="display:flex;gap:12px;align-items:flex-start;max-width:340px;margin-bottom:16px;text-align:start">' +
+          '<span style="flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#0e6a5b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">' + x[0] + '</span>' +
+          '<div><b style="display:block;font-size:14px">' + x[1] + '</b><span style="font-size:12.5px;opacity:.72;line-height:1.8">' + x[2] + '</span></div></div>';
+      }).join('') +
+      '<button id="wsf-first-ok" type="button" style="margin-top:10px;border:0;border-radius:14px;padding:13px 40px;background:#0e6a5b;color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer">يلا بينا</button>';
+    document.body.appendChild(p);
+    p.querySelector("#wsf-first-ok").addEventListener("click", function () {
+      try { localStorage.setItem(FIRST_KEY, "1"); } catch (e) {}
+      p.remove();
+    });
+  }
+
   function openExplore() {
     var old = document.getElementById("wsf-exp");
     if (old) old.remove();
@@ -1024,6 +1050,31 @@
       a.addEventListener("click", function (e) { e.stopPropagation(); setTag(t); });
       sp.appendChild(a);
     });
+    var also = document.getElementById("wsf-also");
+    if (also) also.remove();
+    if (list && list.length > 6) {
+      var strip = document.createElement("div");
+      strip.id = "wsf-also";
+      strip.style.cssText = "position:absolute;inset-inline:0;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:4;display:flex;align-items:center;gap:6px;padding:0 14px;direction:rtl;pointer-events:auto;overflow:hidden";
+      var lbl = document.createElement("span");
+      lbl.textContent = "شافوا كمان";
+      lbl.style.cssText = "flex:0 0 auto;color:#f4efe2;font-size:11px;opacity:.75;text-shadow:0 1px 3px #000";
+      strip.appendChild(lbl);
+      var others = list.filter(function (x, i) { return i !== idx && posterOf(x); }).slice(0, 4);
+      others.forEach(function (x) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.style.cssText = "flex:0 0 auto;width:38px;height:56px;border:1px solid rgba(244,239,226,.35);border-radius:6px;overflow:hidden;padding:0;background:#0b1a15;cursor:pointer";
+        b.innerHTML = '<img src="' + posterOf(x) + '" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">';
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var i2 = list.indexOf(x);
+          if (i2 >= 0) { paint(i2); scroller.scrollTo({ top: scroller.clientHeight * i2, behavior: "smooth" }); }
+        });
+        strip.appendChild(b);
+      });
+      if (root) root.appendChild(strip);
+    }
     var n = vCount[v.file];
     var mt = document.createElement("span");
     mt.className = "wsf-meta";
@@ -1058,6 +1109,7 @@
       if (!list || !list[idx] || list[idx].file !== v.file) return;
       vSeen[v.file] = 1;
       markSeen(v.file);
+      try { localStorage.setItem("wird.feed.pos.v1", v.file); } catch (e) {}
       sbFetch("/rest/v1/wird_views", { method: "POST", body: JSON.stringify({ clip: v.file, viewer: viewerId() }) })
         .then(function (r) {
           if (r.ok || r.status === 409) { if (vCount[v.file] !== undefined) vCount[v.file]++; paintCaption(); }
@@ -1132,7 +1184,11 @@
     paintCmtCount();
     paintAuthor();
     paintCaption();
-    if (!paint.__boot) { paint.__boot = 1; loadBlocks(); checkNotifs(); showDraftRow(); }
+    if (!paint.__boot) {
+      paint.__boot = 1;
+      loadBlocks(); checkNotifs(); showDraftRow();
+      try { localStorage.setItem("wird.feed.pos.v1", (list && list[idx] && list[idx].file) || ""); } catch (e) {}
+    }
   }
 
   function load(i) {
@@ -1438,11 +1494,12 @@
   }
 
   /* ---------- رفع حالة ---------- */
-  function pickVideo() {
+  function pickVideo(mode) {
     if (!authToken()) { askSignIn(); return; }
     var inp = document.createElement("input");
     inp.type = "file";
     inp.accept = "video/*";
+    if (mode === "camera") inp.setAttribute("capture", "environment");
     inp.style.cssText = "position:fixed;left:-9999px;top:0";
     document.body.appendChild(inp);
     inp.addEventListener("change", function () {
@@ -1672,7 +1729,21 @@
   }
   function startUpload() {
     try { if (window.WirdStatusFeed && window.WirdStatusFeed.open) window.WirdStatusFeed.open(); } catch (e) {}
-    setTimeout(function () { try { pickVideo(); } catch (e) {} }, 350);
+    setTimeout(function () {
+      if (document.getElementById("wsf-upsrc")) return;
+      var sh = document.createElement("div");
+      sh.id = "wsf-upsrc";
+      sh.style.cssText = "position:fixed;inset:0;z-index:10007;background:rgba(4,10,8,.5);display:flex;align-items:flex-end";
+      sh.innerHTML = '<div style="width:100%;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);direction:rtl">' +
+        '<button type="button" id="wsf-up-cam" style="width:100%;text-align:start;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">صوّر فيديو دلوقتي</button>' +
+        '<button type="button" id="wsf-up-gal" style="width:100%;text-align:start;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">اختار من المعرض</button>' +
+        '<button type="button" id="wsf-up-x" style="width:100%;text-align:center;border:0;background:transparent;color:inherit;opacity:.65;font:inherit;font-size:13.5px;padding:14px 6px;cursor:pointer">إلغاء</button></div>';
+      document.body.appendChild(sh);
+      sh.addEventListener("click", function (e) { if (e.target === sh) sh.remove(); });
+      sh.querySelector("#wsf-up-x").addEventListener("click", function () { sh.remove(); });
+      sh.querySelector("#wsf-up-cam").addEventListener("click", function () { sh.remove(); pickVideo("camera"); });
+      sh.querySelector("#wsf-up-gal").addEventListener("click", function () { sh.remove(); pickVideo(); });
+    }, 400);
   }
   setInterval(ensureFab, 1500);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ensureFab);
