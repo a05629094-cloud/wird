@@ -30,18 +30,24 @@
       "padding:13px 10px;font:inherit;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer}" +
     ".ws-btn-main{background:var(--accent,#0e6a5b);color:#fff}" +
     ".ws-btn-alt{background:var(--soft,#dcebe5);color:var(--accent,#0e6a5b)}" +
-    ".ws-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:6px}" +
-    ".ws-card{position:relative;border-radius:16px;overflow:hidden;background:var(--surface,#fffdf7);" +
+    ".wsv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;width:100%}" +
+    ".wsv-grid[hidden]{display:none!important}" +
+    ".wsv-all{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 2px;padding:14px 16px;border:0;border-radius:18px;background:var(--accent,#0e6a5b);color:var(--on-accent,#fff);font:inherit;font-weight:700;text-align:start;cursor:pointer;box-shadow:0 8px 22px rgba(14,106,91,.24)}" +
+    ".wsv-all-t{display:block;font-size:15px}" +
+    ".wsv-all-n{display:block;font-size:11.5px;opacity:.85;margin-top:2px;font-weight:400}" +
+    ".wsv-all-i{margin-inline-start:auto;font-size:18px;opacity:.85;transition:transform .2s}" +
+    ".wsv-all.is-open .wsv-all-i{transform:rotate(-90deg)}" +
+    ".wsv-card{position:relative;border-radius:16px;overflow:hidden;background:var(--surface,#fffdf7);" +
       "border:1px solid var(--line,#e4ddcd);display:block;text-align:start;padding:0;font:inherit;cursor:pointer;width:100%}" +
-    ".ws-card:active{transform:scale(.985)}" +
-    ".ws-card img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#0a1512}" +
-    ".ws-card b{position:absolute;top:6px;inset-inline-start:6px;font-size:10.5px;font-weight:600;" +
+    ".wsv-card:active{transform:scale(.985)}" +
+    ".wsv-card img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#0a1512}" +
+    ".wsv-card b{position:absolute;top:6px;inset-inline-start:6px;font-size:10.5px;font-weight:600;" +
       "background:rgba(10,21,18,.7);color:#f4efe2;padding:3px 8px;border-radius:999px}" +
-    ".ws-play{position:absolute;inset-inline-end:6px;top:6px;width:30px;height:30px;border-radius:50%;" +
+    ".wsv-play{position:absolute;inset-inline-end:6px;top:6px;width:30px;height:30px;border-radius:50%;" +
       "background:rgba(10,21,18,.72);display:flex;align-items:center;justify-content:center;color:#f4efe2}" +
-    ".ws-play svg{width:15px;height:15px}" +
-    ".ws-card span{display:block;padding:8px 9px 9px;font-size:12px;color:var(--ink,#152620);line-height:1.5}" +
-    ".ws-card i{display:block;font-style:normal;font-size:10.5px;color:var(--muted,#61756b);margin-top:2px}" +
+    ".wsv-play svg{width:15px;height:15px}" +
+    ".wsv-card span{display:block;padding:8px 9px 9px;font-size:12px;color:var(--ink,#152620);line-height:1.5}" +
+    ".wsv-card i{display:block;font-style:normal;font-size:10.5px;color:var(--muted,#61756b);margin-top:2px}" +
     ".ws-note{margin:14px 2px 0;font-size:11.5px;color:var(--muted,#61756b);line-height:1.9}" +
     ".ws-load{padding:26px 10px;text-align:center;color:var(--muted,#61756b);font-size:13px}" +
     /* player */
@@ -239,7 +245,7 @@
   var PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
   function card(v) {
-    var b = el("button", "ws-card");
+    var b = el("button", "wsv-card");
     b.type = "button";
     b.setAttribute("aria-label", "شوف " + (v.title || "الفيديو"));
     var img = document.createElement("img");
@@ -248,7 +254,7 @@
     img.loading = "lazy";
     b.appendChild(img);
     b.appendChild(el("b", "", typeLabel(v.type)));
-    b.appendChild(el("span", "ws-play", PLAY_ICON));
+    b.appendChild(el("span", "wsv-play", PLAY_ICON));
     b.appendChild(el("span", "", (v.title || "") + "<i>" + (v.meta || "") + "</i>"));
     b.addEventListener("click", function () { openPlayer(v); });
     return b;
@@ -265,10 +271,28 @@
     wrap.appendChild(head);
     wrap.appendChild(heroCard(todayVideo(list)));
 
-    wrap.appendChild(el("div", "ws-head", '<div class="ws-title" style="font-size:16px">كل الفيديوهات</div>' +
-      '<div class="ws-sub">دوس على أي فيديو تشوفه</div>'));
-    var grid = el("div", "ws-grid");
+    /* كل الفيديوهات ورا زرار واحد، والشبكة عمودين مهما كان العدد */
+    var all = el("button", "wsv-all");
+    all.type = "button";
+    all.setAttribute("aria-expanded", "false");
+    all.innerHTML = '<span class="wsv-all-t">كل الفيديوهات</span>' +
+      '<span class="wsv-all-n">' + list.length + ' فيديو · دوس تشوفهم كلهم</span>' +
+      '<span class="wsv-all-i" aria-hidden="true">‹</span>';
+    var grid = el("div", "wsv-grid");
+    grid.hidden = true;
     list.forEach(function (v) { grid.appendChild(card(v)); });
+    all.addEventListener("click", function () {
+      var opening = grid.hidden;
+      grid.hidden = !opening;
+      all.setAttribute("aria-expanded", opening ? "true" : "false");
+      all.classList.toggle("is-open", opening);
+      all.querySelector(".wsv-all-t").textContent = opening ? "اقفل الفيديوهات" : "كل الفيديوهات";
+      all.querySelector(".wsv-all-n").textContent = opening
+        ? (list.length + " فيديو — دوس على أي واحد تشوفه")
+        : (list.length + " فيديو · دوس تشوفهم كلهم");
+      if (opening) { try { grid.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) {} }
+    });
+    wrap.appendChild(all);
     wrap.appendChild(grid);
     wrap.appendChild(el("div", "ws-note",
       "الفيديوهات بمقاس الحالة ٩:١٦. شوف الفيديو الأول، وبعدين نزّله من شاشة المشاهدة وارفعه حالة من واتساب."));
