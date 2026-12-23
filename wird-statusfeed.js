@@ -107,6 +107,9 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         list = (d && d.videos ? d.videos : []).slice().sort(function (a, b) {
+          var oa = (typeof a.order === "number" ? a.order : 0);
+          var ob = (typeof b.order === "number" ? b.order : 0);
+          if (ob !== oa) return ob - oa;
           return String(b.date).localeCompare(String(a.date));
         });
         return list;
