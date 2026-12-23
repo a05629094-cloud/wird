@@ -9,7 +9,7 @@
    up on the next open instead of being pinned by an old cache.
    When a newer worker takes over from an older one it deletes the old caches
    and takes control immediately. */
-const CACHE = 'wird-v23';
+const CACHE = 'wird-v24';
 const SHELL = './index.html';
 const NET_TIMEOUT = 8000;
 const ASSETS = ['./', './index.html', './install-app.js?v=1', './status-videos.js?v=1', './manifest.webmanifest?v=15', './icon-192.png?v=15', './icon-512.png?v=15', './icon-512-maskable.png?v=15', './wird-notify.js?v=1', './wird-plus.js?v=1', './wird-group.js?v=1', './wird-recite.js?v=1', './wird-share.js?v=1'];
