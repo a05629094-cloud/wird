@@ -42,7 +42,8 @@
 
   function fromPage() {
     try {
-      if (typeof WIRD_QURAN !== "undefined" && WIRD_QURAN && WIRD_QURAN.verses) return WIRD_QURAN;
+      if (typeof WIRD_QURAN !== "undefined" && WIRD_QURAN && WIRD_QURAN.verses &&
+          Object.keys(WIRD_QURAN.verses).length) return WIRD_QURAN;
     } catch (e) {}
     return null;
   }
@@ -52,6 +53,20 @@
     if (loading) return loading;
     var local = fromPage();
     if (local) { DATA = local; return Promise.resolve(DATA); }
+    /* نص المصحف بقى ملف لوحده — بنجيبه من هنا لو التطبيق لسه ماحمّلهوش */
+    loading = fetch("wird-quran-verses.json?v=45", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (v) {
+        var meta = {};
+        try { meta = (typeof WIRD_QURAN !== "undefined" && WIRD_QURAN && WIRD_QURAN.meta) || {}; } catch (e) {}
+        DATA = { meta: meta, verses: v };
+        return DATA;
+      })
+      .catch(function () { return loadFromPage(); });
+    return loading;
+  }
+
+  function loadFromPage() {
     loading = fetch("index.html", { cache: "force-cache" })
       .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
       .then(function (t) { DATA = parseQuran(t); return DATA; })
