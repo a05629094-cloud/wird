@@ -284,7 +284,10 @@
     var sess = authToken();
     var h = { apikey: SBK, "Content-Type": "application/json" };
     if (sess && sess.access_token) h.Authorization = "Bearer " + sess.access_token;
-    return fetch(SB + path, Object.assign({ headers: h }, opts || {}));
+    var o = opts ? Object.assign({}, opts) : {};
+    if (o.headers) Object.assign(h, o.headers);
+    o.headers = h;
+    return fetch(SB + path, o);
   }
 
   function openComments() {
