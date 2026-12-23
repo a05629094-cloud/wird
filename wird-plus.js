@@ -339,10 +339,10 @@
 /* ---------- فيد الحالات: ملف مستقل ---------- */
 (function () {
   try {
-    if (document.getElementById("wird-feed-loader")) return;
+    if (document.getElementById("wird-statusfeed-loader")) return;
     var s = document.createElement("script");
-    s.id = "wird-feed-loader";
-    s.src = "wird-feed.js?v=32";
+    s.id = "wird-statusfeed-loader";
+    s.src = "wird-statusfeed.js?v=33";
     s.defer = true;
     document.head.appendChild(s);
   } catch (e) {}
