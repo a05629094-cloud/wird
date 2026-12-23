@@ -84,6 +84,14 @@
     "  .wird-qtools>button,.wq-launch>button{font-size:13px;padding:12px 10px;}",
     "}",
 
+
+    /* ---------- شاشات ضيقة ---------- */
+    "@media (max-width:360px){",
+    "  .wird-qtools>button{font-size:10.5px;padding:9px 3px;letter-spacing:-.2px;}",
+    "  .wq-launch>button{font-size:10.5px;padding:10px 3px;letter-spacing:-.2px;}",
+    "  .wird-qbar .wird-qname{font-size:13px;}",
+    "  .wird-main{padding:10px 12px calc(20px + env(safe-area-inset-bottom));}",
+    "}",
     /* ---------- احترام تقليل الحركة ---------- */
     "@media (prefers-reduced-motion:reduce){",
     "  .wird-view,.wird-sheet,.wird-sheet-wrap{animation:none!important;}",
