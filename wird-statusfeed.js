@@ -111,7 +111,12 @@
       '<button type="button" class="wsf-act" id="wsf-mute" aria-label="الصوت">' + ICON.mute + '</button>';
     root.appendChild(rail);
     rail.querySelector("#wsf-like").addEventListener("click", toggleLike);
-    rail.querySelector("#wsf-av").addEventListener("click", function () { var v = list && list[idx]; if (v) openAccount(v); });
+    rail.querySelector("#wsf-av").addEventListener("click", function () {
+      var v = list && list[idx];
+      if (!v) return;
+      if (v.user_id && v.user_id === myId()) { if (window.WirdAccount) window.WirdAccount.open(); return; }
+      openAccount(v);
+    });
     rail.querySelector("#wsf-fol").addEventListener("click", function () { var v = list && list[idx]; if (v) toggleFollow(v); });
     rail.querySelector("#wsf-cmt").addEventListener("click", openComments);
     rail.querySelector("#wsf-share").addEventListener("click", shareClip);
@@ -215,8 +220,18 @@
     var v = list && list[idx];
     if (!v) return;
     var all = likes(), k = likeKey(v);
-    if (all[k]) delete all[k]; else all[k] = Date.now();
+    var wasOn = !!all[k];
+    if (wasOn) delete all[k]; else all[k] = Date.now();
     try { localStorage.setItem(LIKE_KEY, JSON.stringify(all)); } catch (e) {}
+    (function () {
+      var me = myId();
+      if (!me || !v.file) return;
+      var base = "/rest/v1/wird_likes";
+      var req = wasOn
+        ? sbFetch(base + "?clip=eq." + encodeURIComponent(v.file) + "&user_id=eq." + me, { method: "DELETE" })
+        : sbFetch(base, { method: "POST", body: JSON.stringify({ clip: v.file, user_id: me }) });
+      req.catch(function () {});
+    })();
     paintLike();
     paintFav();
   }
@@ -1056,13 +1071,14 @@
   function uploadAvatar(blob) {
     var sess = authToken();
     if (!sess || !sess.id) { askSignIn(); return; }
-    var path = "avatars/" + sess.id + ".jpg";
+    var prevPath = (myProfile && myProfile.avatar_url) || "";
+    var path = "avatars/" + sess.id + "-" + Date.now() + ".jpg";
     flash("بنرفع الصورة…");
     ensureSession().then(function () {
       var tok = (authToken() || {}).access_token || SBK;
       return fetch(SB + "/storage/v1/object/" + BUCKET + "/" + path, {
         method: "POST",
-        headers: { apikey: SBK, Authorization: "Bearer " + tok, "Content-Type": "image/jpeg", "x-upsert": "true" },
+        headers: { apikey: SBK, Authorization: "Bearer " + tok, "Content-Type": "image/jpeg" },
         body: blob
       });
     }).then(function (r) {
@@ -1075,6 +1091,13 @@
       if (!r.ok) throw new Error(String(r.status));
       avatarStamp = Date.now();
       myProfile = Object.assign({}, myProfile || {}, { avatar_url: path });
+      /* نشيل الصورة القديمة لو مسموح — لو مش مسموح مفيش مشكلة */
+      if (prevPath && prevPath.indexOf("avatars/") === 0 && prevPath !== path) {
+        try {
+          var t2 = (authToken() || {}).access_token || SBK;
+          fetch(SB + "/storage/v1/object/" + BUCKET + "/" + prevPath, { method: "DELETE", headers: { apikey: SBK, Authorization: "Bearer " + t2 } }).catch(function () {});
+        } catch (e) {}
+      }
       flash("اتغيّرت صورتك");
       var box = document.getElementById("wsf-un-av");
       if (box) { box.innerHTML = ""; var av = avatarEl(myProfile, 84); av.style.border = "2px solid var(--line,#e4ddcd)"; box.appendChild(av); var h = document.createElement("div"); h.style.cssText = "font-size:11px;opacity:.7;align-self:center;margin-inline-start:8px"; h.textContent = "دوس الصورة تغيّرها"; box.appendChild(h); }
@@ -1253,6 +1276,116 @@
     var b = sec.querySelector("#wsf-mod-open");
     if (b) b.addEventListener("click", openModeration);
   }
+
+  function headCount(path) {
+    return sbFetch(path, { method: "HEAD", headers: { Prefer: "count=exact" } })
+      .then(function (r) {
+        var cr = r.headers.get("content-range") || "";
+        var n = parseInt(cr.split("/")[1], 10);
+        return isNaN(n) ? 0 : n;
+      }).catch(function () { return 0; });
+  }
+  function openMine() {
+    var s = authToken();
+    if (!s || !s.id) { askSignIn(); return; }
+    loadProfile().then(function (p) {
+      if (!p || isAutoName(p)) { askUsername(); return; }
+      var me = s.id;
+      var old = document.getElementById("wsf-acc");
+      if (old) old.remove();
+      var page = document.createElement("div");
+      page.id = "wsf-acc";
+      page.style.cssText = "position:fixed;inset:0;z-index:10004;background:var(--bg,#faf7f0);color:var(--text,#1d2a24);display:flex;flex-direction:column;overflow:auto;direction:rtl";
+      page.innerHTML =
+        '<div style="display:flex;align-items:center;padding:12px 14px 4px">' +
+          '<button id="wsf-acc-x" type="button" aria-label="إغلاق" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit;padding:6px">✕</button>' +
+          '<b style="flex:1;text-align:center;font-size:15px;margin-inline-end:32px">حسابي</b></div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;padding:4px 16px 10px">' +
+          '<div id="wsf-me-avatar" style="width:86px;height:86px;border-radius:50%;overflow:hidden;background:#0e6a5b;color:#fff;display:flex;align-items:center;justify-content:center;font:700 30px system-ui"></div>' +
+          '<b style="font-size:17px;margin-top:10px">' + esc(p.username) + '</b>' +
+          '<button id="wsf-me-edit" type="button" style="margin-top:8px;border:1px solid var(--line,#e4ddcd);background:transparent;color:inherit;border-radius:999px;padding:6px 16px;font:inherit;font-size:12px;cursor:pointer">تعديل الاسم والصورة</button>' +
+        '</div>' +
+        '<div id="wsf-me-counts" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 14px 14px;text-align:center">' +
+          ['حالات|0', 'إعجابات|0', 'متابعون|0', 'متابَعون|0'].map(function (x, i) {
+            var parts = x.split("|");
+            return '<div><b data-k="' + i + '" style="display:block;font-size:16px">0</b><span style="font-size:11.5px;opacity:.65">' + parts[0] + '</span></div>';
+          }).join('') +
+        '</div>' +
+        '<div id="wsf-me-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px 40px"></div>';
+      document.body.appendChild(page);
+      page.querySelector("#wsf-acc-x").addEventListener("click", function () { page.remove(); });
+      page.querySelector("#wsf-me-edit").addEventListener("click", function () { page.remove(); askUsername(); });
+      var avBox = page.querySelector("#wsf-me-avatar");
+      avBox.innerHTML = "";
+      avBox.appendChild(avatarEl(p, 86));
+      var cnt = page.querySelectorAll("#wsf-me-counts b");
+      var grid = page.querySelector("#wsf-me-grid");
+      var mine = (list || []).filter(function (x) { return x.user_id === me; });
+      var emptyBox = null;
+      if (!mine.length) {
+        emptyBox = document.createElement("div");
+        emptyBox.style.cssText = "grid-column:1/-1;text-align:center;padding:26px 10px";
+        emptyBox.innerHTML = '<div style="font-size:14px;opacity:.75;margin-bottom:12px">لسه مرفعتش حالات. ارفع أول واحدة تظهر هنا وفي الفيد.</div>';
+        var up = document.createElement("button");
+        up.type = "button";
+        up.textContent = "ارفع حالة";
+        up.style.cssText = "border:0;border-radius:12px;padding:11px 26px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer";
+        up.addEventListener("click", function () { page.remove(); pickVideo(); });
+        emptyBox.appendChild(up);
+        grid.appendChild(emptyBox);
+      } else {
+        mine.forEach(function (x) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.style.cssText = "position:relative;aspect-ratio:9/16;border:0;padding:0;border-radius:8px;overflow:hidden;background:#0b1a15;cursor:pointer";
+          var po = posterOf(x);
+          b.innerHTML = po ? '<img src="' + po + '" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">' : '<span style="color:#f4efe2;font-size:22px">▶</span>';
+          b.addEventListener("click", function () {
+            page.remove();
+            var i = list.indexOf(x);
+            if (i >= 0) { paint(i); scroller.scrollTo({ top: scroller.clientHeight * i, behavior: "auto" }); }
+          });
+          grid.appendChild(b);
+        });
+      }
+      /* الأعداد من الجداول نفسها */
+      Promise.all([
+        headCount("/rest/v1/wird_clips?user_id=eq." + me + "&select=id"),
+        headCount("/rest/v1/wird_follows?followee_id=eq." + me + "&select=follower_id"),
+        headCount("/rest/v1/wird_follows?follower_id=eq." + me + "&select=followee_id")
+      ]).then(function (n) {
+        cnt[0].textContent = n[0];
+        cnt[2].textContent = n[1];
+        cnt[3].textContent = n[2];
+        if (!mine.length) { cnt[1].textContent = "0"; return; }
+        var files = mine.map(function (x) { return x.file; }).filter(Boolean);
+        if (!files.length) { cnt[1].textContent = "0"; return; }
+        var q = files.map(function (f) { return encodeURIComponent(f); }).join(",");
+        headCount("/rest/v1/wird_likes?clip=in.(" + q + ")&select=clip").then(function (lk) { cnt[1].textContent = lk; });
+      });
+    });
+  }
+  window.WirdAccount = {
+    open: function () {
+      var s = authToken();
+      if (!s || !s.id) { askSignIn(); return; }
+      openMine();
+    },
+    paintButton: function (btn) {
+      var s = authToken();
+      if (!btn || !s || !s.id) return;
+      loadProfile().then(function (p) {
+        var nm = btn.querySelector("#wa-me-nm"), av = btn.querySelector("#wa-me-av");
+        if (nm) nm.textContent = (p && p.username && !isAutoName(p)) ? p.username : "حسابك";
+        if (av) {
+          av.innerHTML = "";
+          var a = avatarEl(p || { username: "و" }, 24);
+          av.appendChild(a);
+        }
+      });
+    }
+  };
+  window.WirdSetup = { open: askUsername };
 
   window.WirdStatusFeed = { open: open, close: close, count: function () { return list ? list.length : 0; } };
 })();

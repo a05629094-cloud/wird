@@ -445,7 +445,20 @@
     b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/>' +
       '<path d="M4.6 20c.6-3.6 3.7-5.6 7.4-5.6s6.8 2 7.4 5.6"/></svg>';
-    b.addEventListener("click", open);
+    if (token()) {
+      b.setAttribute("aria-label", "حسابك");
+      b.style.cssText = "display:flex;align-items:center;gap:6px;max-width:44vw;border-radius:999px;padding:3px 10px 3px 4px;border:1px solid var(--line,#e4ddcd);background:var(--surface,#fffdf7);color:inherit;cursor:pointer;overflow:hidden";
+      b.innerHTML = '<span id="wa-me-av" style="flex:0 0 auto;display:inline-flex;width:24px;height:24px;border-radius:50%;overflow:hidden"></span>' +
+        '<span id="wa-me-nm" style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22vw">حسابك</span>';
+      b.addEventListener("click", function () {
+        try { if (window.WirdAccount && window.WirdAccount.open) { window.WirdAccount.open(); return; } } catch (e) {}
+        open();
+      });
+      setTimeout(function () { try { if (window.WirdAccount && window.WirdAccount.paintButton) window.WirdAccount.paintButton(b); } catch (e) {} }, 400);
+      setInterval(function () { try { if (window.WirdAccount && window.WirdAccount.paintButton) window.WirdAccount.paintButton(b); } catch (e) {} }, 8000);
+    } else {
+      b.addEventListener("click", open);
+    }
     actions.insertBefore(b, actions.firstChild);
   }
   function bootSync() {
