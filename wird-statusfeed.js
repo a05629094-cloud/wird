@@ -31,6 +31,8 @@
     "  background:linear-gradient(0deg,rgba(7,16,13,.88),rgba(7,16,13,0));pointer-events:none;}",
     ".wsf-cap b{display:block;font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.7;font-weight:600;}",
     ".wsf-cap span{display:block;font-size:12px;opacity:.72;margin-top:4px;}",
+    ".wsf-tasbih{position:absolute;inset-inline-start:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:4;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,226,.35);background:rgba(7,16,13,.55);color:#f4efe2;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s ease;}",
+    ".wsf-tasbih.tap{transform:scale(1.14);background:rgba(14,106,91,.9);}",
     ".wsf-cap .wsf-tag{display:inline-block;pointer-events:auto;color:#8ee0c8;font-weight:700;margin-inline-end:6px;cursor:pointer;}",
     ".wsf-cap .wsf-meta{display:flex;align-items:center;gap:10px;margin-top:6px;pointer-events:auto;}",
     "#wsf-explore{background:transparent;border:0;color:#f4efe2;font:inherit;font-size:13px;font-weight:700;opacity:.75;cursor:pointer;padding:4px 2px;white-space:nowrap;}",
@@ -202,7 +204,30 @@
       vid.preload = "none";
       if (posterOf(v)) vid.dataset.poster = posterOf(v);
       vid.dataset.src = srcOf(v);
+      vid.addEventListener("ended", function () {
+        if (i < list.length - 1) {
+          var nx = i + 1;
+          paint(nx);
+          scroller.scrollTo({ top: scroller.clientHeight * nx, behavior: "smooth" });
+        }
+      });
+      if (dataSaver()) { vid.preload = "none"; vid.dataset.saver = "1"; }
       s.appendChild(vid);
+      var tb = document.createElement("button");
+      tb.type = "button";
+      tb.className = "wsf-tasbih";
+      tb.setAttribute("aria-label", "عدّاد التسبيح");
+      tb.innerHTML = '<span>33</span>';
+      tb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var n = (parseInt(localStorage.getItem("wird.tasbih.v1") || "0", 10) || 0) + 1;
+        try { localStorage.setItem("wird.tasbih.v1", String(n)); } catch (er) {}
+        tb.querySelector("span").textContent = n;
+        tb.classList.add("tap");
+        setTimeout(function () { tb.classList.remove("tap"); }, 180);
+      });
+      try { tb.querySelector("span").textContent = localStorage.getItem("wird.tasbih.v1") || "33"; } catch (er) {}
+      s.appendChild(tb);
       var cap = document.createElement("div");
       cap.className = "wsf-cap";
       cap.innerHTML = '<b></b><span></span>';
@@ -561,7 +586,7 @@
       .then(function (rows) {
         if (!rows.length) { box.innerHTML = '<p style="opacity:.7">مفيش تعليقات لسه. كن أول واحد.</p>'; return; }
         box.innerHTML = "";
-        rows.forEach(function (c) { box.appendChild(commentRow(c, box, v)); });
+        rows.forEach(function (c) { if (!badComment(c.body)) box.appendChild(commentRow(c, box, v)); });
         box.scrollTop = box.scrollHeight;
       })
       .catch(function () { box.innerHTML = '<p style="opacity:.75">التعليقات مش متاحة دلوقتي.</p>'; });
@@ -762,6 +787,24 @@
     });
   }
 
+  var BAD_WORDS = ["كس", "شرموط", "عاهر", "خول", "متناك", "عرص", "قذر", "حيوان", "غبي", "حقير", "يلعن", "لعنة", "خرا", "زبالة", "سافل", "كلب", "حقيرة", "تافه"];
+  function badComment(t) {
+    var x = String(t || "").toLowerCase();
+    for (var i = 0; i < BAD_WORDS.length; i++) { if (x.indexOf(BAD_WORDS[i]) >= 0) return true; }
+    return false;
+  }
+  var SEEN_CLIPS = "wird.seenclips.v1";
+  function seenMap() { try { return JSON.parse(localStorage.getItem(SEEN_CLIPS) || "{}"); } catch (e) { return {}; } }
+  function markSeen(file) {
+    if (!file) return;
+    var m = seenMap();
+    if (m[file]) return;
+    m[file] = Date.now();
+    try { localStorage.setItem(SEEN_CLIPS, JSON.stringify(m)); } catch (e) {}
+  }
+  function dataSaver() { try { return localStorage.getItem("wird.saver.v1") === "1"; } catch (e) { return false; } }
+  function setSaver(on) { try { localStorage.setItem("wird.saver.v1", on ? "1" : "0"); } catch (e) {} }
+
   function openClipMenu(v) {
     var old = document.getElementById("wsf-cmenu");
     if (old) old.remove();
@@ -772,10 +815,18 @@
     sheet.innerHTML = '<div style="width:100%;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);direction:rtl">' +
       '<button type="button" id="wsf-cm-rep" style="width:100%;text-align:start;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">إبلاغ عن الحالة</button>' +
       (a.id && a.id !== myId() ? '<button type="button" id="wsf-cm-blk" style="width:100%;text-align:start;border:0;background:transparent;color:#b3261e;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">حظر ' + esc(a.name) + '</button>' : '') +
+      '<button type="button" id="wsf-cm-saver" style="width:100%;text-align:start;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">' + (dataSaver() ? "الجودة: توفير البيانات ✓" : "الجودة: عالية — دوس لتوفير البيانات") + '</button>' +
       '<button type="button" id="wsf-cm-cancel" style="width:100%;text-align:center;border:0;background:transparent;color:inherit;opacity:.65;font:inherit;font-size:13.5px;padding:14px 6px;cursor:pointer">إلغاء</button></div>';
     document.body.appendChild(sheet);
     sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.remove(); });
     sheet.querySelector("#wsf-cm-cancel").addEventListener("click", function () { sheet.remove(); });
+    sheet.querySelector("#wsf-cm-saver").addEventListener("click", function () {
+      setSaver(!dataSaver());
+      flash(dataSaver() ? "توفير البيانات شغال" : "الجودة العالية شغالة");
+      sheet.remove();
+      list = null;
+      loadList().then(function () { render(); paint(0); });
+    });
     sheet.querySelector("#wsf-cm-rep").addEventListener("click", function () {
       if (!gate("سجّل دخولك الأول عشان تعمل كده")) { sheet.remove(); afterSignIn(function () { openClipMenu(v); }); return; }
       var s2 = authToken();
@@ -1006,6 +1057,7 @@
     viewTimer = setTimeout(function () {
       if (!list || !list[idx] || list[idx].file !== v.file) return;
       vSeen[v.file] = 1;
+      markSeen(v.file);
       sbFetch("/rest/v1/wird_views", { method: "POST", body: JSON.stringify({ clip: v.file, viewer: viewerId() }) })
         .then(function (r) {
           if (r.ok || r.status === 409) { if (vCount[v.file] !== undefined) vCount[v.file]++; paintCaption(); }
@@ -1056,6 +1108,13 @@
       }
       return true;
     });
+    if (tab === "you" && !tagFilter && !chip && out.length > 1) {
+      var sm = seenMap();
+      out = out.slice().sort(function (a, b) {
+        var sa = sm[a.file] ? 1 : 0, sb = sm[b.file] ? 1 : 0;
+        return sa - sb;
+      });
+    }
     list = out;
     render();
     if (!out.length) {
@@ -1752,6 +1811,31 @@
           });
           grid.appendChild(b);
         });
+      }
+      var stats = document.createElement("div");
+      stats.id = "wsf-me-stats";
+      stats.style.cssText = "padding:0 14px 14px;font-size:12.5px;opacity:.85;text-align:center";
+      stats.textContent = "";
+      page.insertBefore(stats, grid);
+      if (mine.length) {
+        var filesQ = mine.map(function (x) { return encodeURIComponent(x.file); }).join(",");
+        Promise.all([
+          headCount("/rest/v1/wird_views?clip=in.(" + filesQ + ")&select=clip"),
+          sbFetch("/rest/v1/wird_views?clip=in.(" + filesQ + ")&select=clip,viewer&limit=5000").then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+        ]).then(function (res) {
+          var total = res[0] || 0;
+          var rows = res[1] || [];
+          var per = {}, uniq = {};
+          rows.forEach(function (x) { per[x.clip] = (per[x.clip] || 0) + 1; uniq[x.viewer] = 1; });
+          var best = "", bestN = 0;
+          Object.keys(per).forEach(function (k) { if (per[k] > bestN) { bestN = per[k]; best = k; } });
+          var bestT = mine.filter(function (x) { return x.file === best; })[0];
+          stats.innerHTML = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">' +
+            '<div><b style="display:block;font-size:15px">' + total + '</b><span style="font-size:11px;opacity:.65">مشاهدة</span></div>' +
+            '<div><b style="display:block;font-size:15px">' + Object.keys(uniq).length + '</b><span style="font-size:11px;opacity:.65">مشاهد</span></div>' +
+            '<div><b style="display:block;font-size:15px">' + bestN + '</b><span style="font-size:11px;opacity:.65">أقوى حالة</span></div></div>' +
+            (bestT ? '<div style="opacity:.65;font-size:11.5px">أقوى حالة: ' + esc((bestT.title || "حالة").slice(0, 40)) + '</div>' : '');
+        }).catch(function () {});
       }
       /* الأعداد من الجداول نفسها */
       Promise.all([
