@@ -140,7 +140,7 @@
       vid.loop = true;
       vid.muted = true;
       vid.preload = "none";
-      if (v.poster) vid.poster = "status/" + v.poster;
+      if (v.poster) vid.dataset.poster = v.poster;   /* البوستر بيتحمّل بس للفيديو الحالي واللي جنبه */
       vid.dataset.src = "status/" + v.file;
       s.appendChild(vid);
       frag.appendChild(s);
@@ -434,6 +434,7 @@
   function load(i) {
     var vid = vids[i];
     if (!vid) return;
+    if (!vid.poster && vid.dataset.poster) vid.poster = "status/" + vid.dataset.poster;
     if (!vid.getAttribute("src") && vid.dataset.src) vid.setAttribute("src", vid.dataset.src);
   }
 
@@ -444,6 +445,7 @@
     if (Math.abs(i - idx) > 1) {
       try { vid.pause(); } catch (e) {}
       vid.removeAttribute("src");
+      vid.removeAttribute("poster");
       try { vid.load(); } catch (e) {}
     }
   }
