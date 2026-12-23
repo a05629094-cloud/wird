@@ -32,6 +32,11 @@
     ".wsf-act svg{width:27px;height:27px;display:block;}",
     ".wsf-act.on{color:#ff4d6d;}",
     ".wsf-act.fav.on{color:#e8c46a;}",
+    ".wsf-avb{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;margin:0;background:#0e6a5b;color:#fff;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5);}",
+    ".wsf-avb img{width:100%;height:100%;object-fit:cover;display:block;}",
+    ".wsf-folb{pointer-events:auto;width:22px;height:22px;margin-top:-16px;border-radius:50%;border:0;background:#ff2d55;color:#fff;font:700 15px/1 system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);}",
+    ".wsf-folb.on{background:#f4efe2;color:#0e6a5b;font-size:13px;}",
+    ".wsf-un{pointer-events:none;font-size:11px;font-weight:700;color:#fff;max-width:78px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.7);margin-top:-10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
     ".wsf-cnt{pointer-events:none;font-size:11px;font-weight:700;color:#fff;opacity:.95;margin-top:-14px;",
     "  text-shadow:0 1px 3px rgba(0,0,0,.6);direction:ltr;min-height:12px;}",
     ".wsf-mute{position:absolute;inset-inline-end:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);width:42px;height:42px;",
@@ -84,6 +89,9 @@
     rail.innerHTML =
       '<button type="button" class="wsf-act" id="wsf-like" aria-label="إعجاب">' + ICON.heart + '</button>' +
       '<span class="wsf-cnt" id="wsf-like-n"></span>' +
+      '<button type="button" class="wsf-avb" id="wsf-av" aria-label="صاحب الحالة"></button>' +
+      '<button type="button" class="wsf-folb" id="wsf-fol" aria-label="متابعة">＋</button>' +
+      '<span class="wsf-un" id="wsf-un"></span>' +
       '<button type="button" class="wsf-act" id="wsf-cmt" aria-label="تعليقات">' + ICON.comment + '</button>' +
       '<span class="wsf-cnt" id="wsf-cmt-n"></span>' +
       '<button type="button" class="wsf-act" id="wsf-share" aria-label="مشاركة">' + ICON.share + '</button>' +
@@ -92,6 +100,8 @@
       '<button type="button" class="wsf-act" id="wsf-mute" aria-label="الصوت">' + ICON.mute + '</button>';
     root.appendChild(rail);
     rail.querySelector("#wsf-like").addEventListener("click", toggleLike);
+    rail.querySelector("#wsf-av").addEventListener("click", function () { var v = list && list[idx]; if (v) openAccount(v); });
+    rail.querySelector("#wsf-fol").addEventListener("click", function () { var v = list && list[idx]; if (v) toggleFollow(v); });
     rail.querySelector("#wsf-cmt").addEventListener("click", openComments);
     rail.querySelector("#wsf-share").addEventListener("click", shareClip);
     rail.querySelector("#wsf-fav").addEventListener("click", toggleFav);
@@ -105,7 +115,7 @@
   }
 
   function loadCommunity() {
-    return sbFetch("/rest/v1/" + CLIP_TABLE + "?select=id,file,poster,title,meta,created_at,user_id,wird_profiles(username)&order=created_at.desc&limit=200")
+    return sbFetch("/rest/v1/" + CLIP_TABLE + "?select=id,file,poster,title,meta,created_at,user_id,wird_profiles(username,avatar_url)&order=created_at.desc&limit=200")
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         return (rows || []).map(function (c) {
@@ -114,7 +124,9 @@
             poster: c.poster, posterUrl: c.poster ? pubUrl(c.poster) : "",
             title: c.title || "حالة من المجتمع", meta: c.meta || "",
             date: c.created_at, community: true,
-            user: (c.wird_profiles && c.wird_profiles.username) || ""
+            user: (c.wird_profiles && c.wird_profiles.username) || "",
+            user_id: c.user_id || null,
+            avatar: (c.wird_profiles && c.wird_profiles.avatar_url) || null
           };
         });
       })
@@ -375,8 +387,10 @@
   }
   function gate(msg) {
     if (authToken()) return true;
-    flash(msg || "سجّل دخولك الأول عشان تعمل كده");
+    var line = msg || "سجّل دخولك الأول عشان تعمل كده";
+    flash(line);
     askSignIn();
+    setTimeout(function () { try { if (window.WirdAuth && window.WirdAuth.status) window.WirdAuth.status(line); } catch (e) {} }, 150);
     return false;
   }
   /* توكن سوبابيز بيعيش ساعة، والتطبيق مش بيجدده — فبنقرا صلاحيته من الـ JWT نفسه */
@@ -566,6 +580,142 @@
       });
   }
 
+  /* ---------- صاحب الحالة: صورة + متابعة + اسم ---------- */
+  var APP_NAME = "وِرد";
+  function esc(t) {
+    return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function authorOf(v) {
+    if (!v) return { id: null, name: APP_NAME, avatar: null };
+    return { id: v.user_id || null, name: v.user || APP_NAME, avatar: v.avatar || null };
+  }
+  function myId() { var s = authToken(); return s && s.id ? s.id : null; }
+  var myFollows = null, folLoading = null;
+  function loadFollows() {
+    var me = myId();
+    if (!me) return Promise.resolve({});
+    if (myFollows) return Promise.resolve(myFollows);
+    if (folLoading) return folLoading;
+    folLoading = sbFetch("/rest/v1/wird_follows?follower_id=eq." + me + "&select=followee_id")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var m = {};
+        (rows || []).forEach(function (x) { m[x.followee_id] = 1; });
+        myFollows = m; folLoading = null; return m;
+      }).catch(function () { folLoading = null; return myFollows || {}; });
+    return folLoading;
+  }
+  function following(uid) { return !!(uid && myFollows && myFollows[uid]); }
+  function paintAuthor() {
+    var v = list && list[idx];
+    var a = authorOf(v);
+    var av = root.querySelector("#wsf-av"), fb = root.querySelector("#wsf-fol"), un = root.querySelector("#wsf-un");
+    if (!av || !fb || !un) return;
+    av.innerHTML = a.avatar ? '<img src="' + pubUrl(a.avatar) + '" alt="">' : esc((a.name || "و").slice(0, 1));
+    un.textContent = a.name;
+    var me = myId();
+    if (!a.id || a.id === me) { fb.style.display = "none"; return; }
+    fb.style.display = "flex";
+    loadFollows().then(function () {
+      if (!list || !list[idx] || authorOf(list[idx]).id !== a.id) return;
+      var on = following(a.id);
+      fb.classList.toggle("on", on);
+      fb.textContent = on ? "✓" : "＋";
+    });
+  }
+  function toggleFollow(v, done) {
+    if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(function () { toggleFollow(v, done); }); return; }
+    var a = authorOf(v), me = myId();
+    if (!a.id || !me || a.id === me) return;
+    loadFollows().then(function () {
+      var on = following(a.id);
+      var url = "/rest/v1/wird_follows" + (on ? "?follower_id=eq." + me + "&followee_id=eq." + a.id : "");
+      var opts = on ? { method: "DELETE" } : { method: "POST", body: JSON.stringify({ follower_id: me, followee_id: a.id }) };
+      sbFetch(url, opts).then(function (r) {
+        if (!r.ok && r.status !== 409) { flash("مش قادر أعمل كده — جرّب تاني"); return; }
+        myFollows = myFollows || {};
+        if (on) delete myFollows[a.id]; else myFollows[a.id] = 1;
+        flash(on ? "اتشالت المتابعة" : "بقيت متابع " + a.name);
+        paintAuthor();
+        if (done) done();
+      }).catch(function () { flash("مش قادر أعمل كده — جرّب تاني"); });
+    });
+  }
+  function openAccount(v) {
+    var a = authorOf(v);
+    var old = document.getElementById("wsf-acc");
+    if (old) old.remove();
+    var page = document.createElement("div");
+    page.id = "wsf-acc";
+    page.style.cssText = "position:fixed;inset:0;z-index:10004;background:var(--bg,#faf7f0);color:var(--text,#1d2a24);display:flex;flex-direction:column;overflow:auto;direction:rtl";
+    page.innerHTML =
+      '<div style="display:flex;align-items:center;padding:12px 14px 4px">' +
+        '<button id="wsf-acc-x" type="button" aria-label="إغلاق" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit;padding:6px">✕</button>' +
+        '<b style="flex:1;text-align:center;font-size:15px;margin-inline-end:32px">حساب</b></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;padding:6px 16px 16px">' +
+        '<div id="wsf-acc-av" style="width:86px;height:86px;border-radius:50%;overflow:hidden;background:#0e6a5b;color:#fff;display:flex;align-items:center;justify-content:center;font:700 30px system-ui"></div>' +
+        '<b style="font-size:17px;margin-top:10px">' + esc(a.name) + '</b>' +
+        '<span id="wsf-acc-f" style="font-size:12.5px;opacity:.7;margin-top:4px">…</span>' +
+        '<button id="wsf-acc-fol" type="button" style="margin-top:12px;border:0;border-radius:12px;padding:10px 28px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer;display:none">متابعة</button>' +
+      '</div>' +
+      '<div id="wsf-acc-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px 40px"></div>';
+    document.body.appendChild(page);
+    page.querySelector("#wsf-acc-x").addEventListener("click", function () { page.remove(); });
+    var avBox = page.querySelector("#wsf-acc-av");
+    avBox.innerHTML = a.avatar ? '<img src="' + pubUrl(a.avatar) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : esc((a.name || "و").slice(0, 1));
+    var fEl = page.querySelector("#wsf-acc-f"), folBtn = page.querySelector("#wsf-acc-fol");
+    function paintFolBtn() {
+      var me = myId();
+      if (!a.id || a.id === me) { folBtn.style.display = "none"; return; }
+      folBtn.style.display = "block";
+      var on = following(a.id);
+      folBtn.textContent = on ? "متابَع ✓" : "متابعة";
+      folBtn.style.background = on ? "transparent" : "var(--accent,#0e6a5b)";
+      folBtn.style.color = on ? "inherit" : "#fff";
+      folBtn.style.border = on ? "1px solid var(--line,#e4ddcd)" : "0";
+    }
+    folBtn.addEventListener("click", function () {
+      toggleFollow(v, function () { paintFolBtn(); loadCount(); });
+    });
+    function loadCount() {
+      if (!a.id) { fEl.textContent = ""; return; }
+      sbFetch("/rest/v1/wird_follows?followee_id=eq." + a.id + "&select=follower_id", { method: "HEAD", headers: { Prefer: "count=exact" } })
+        .then(function (r) {
+          var cr = r.headers.get("content-range") || "";
+          var n = parseInt(cr.split("/")[1], 10);
+          fEl.textContent = isNaN(n) ? "" : (n === 1 ? "متابع واحد" : n + " متابع");
+        }).catch(function () { fEl.textContent = ""; });
+    }
+    loadCount();
+    loadFollows().then(paintFolBtn);
+    var grid = page.querySelector("#wsf-acc-grid");
+    var items = (list || []).filter(function (x) {
+      return a.id ? x.user_id === a.id : !x.user_id;
+    });
+    if (!items.length) {
+      var e = document.createElement("div");
+      e.style.cssText = "grid-column:1/-1;text-align:center;opacity:.6;font-size:13px;padding:26px 0";
+      e.textContent = "مفيش حالات هنا لسه.";
+      grid.appendChild(e);
+    }
+    items.slice(0, 60).forEach(function (x) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "position:relative;aspect-ratio:9/16;border:0;padding:0;border-radius:8px;overflow:hidden;background:#0b1a15;cursor:pointer";
+      var po = posterOf(x);
+      b.innerHTML = po ? '<img src="' + po + '" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">'
+        : '<span style="color:#f4efe2;font-size:22px">▶</span>';
+      b.addEventListener("click", function () {
+        page.remove();
+        var i = list.indexOf(x);
+        if (i >= 0) { paint(i); scroller.scrollTo({ top: scroller.clientHeight * i, behavior: "auto" }); }
+      });
+      grid.appendChild(b);
+    });
+  }
+
   function paint(i) {
     idx = Math.max(0, Math.min(slides.length - 1, i));
     var n = root.querySelector("#wsf-n");
@@ -573,6 +723,7 @@
     paintLike();
     paintFav();
     paintCmtCount();
+    paintAuthor();
   }
 
   function load(i) {

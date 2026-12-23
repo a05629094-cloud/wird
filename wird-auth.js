@@ -431,7 +431,8 @@
 
   window.WirdAuth = { open: open, close: hide, light: light, signOut: signOut,
     signedIn: function () { return !!token(); }, email: userEmail,
-    refresh: refresh, session: session, exp: function () { return jwtExp(token()); } };
+    refresh: refresh, session: session, exp: function () { return jwtExp(token()); },
+    status: status };
 
   function mountButton() {
     var actions = document.querySelector(".wird-top-actions");
