@@ -249,15 +249,3 @@
     tafsirReady: function () { return !!tfData(); }
   };
 })();
-
-/* طبقة الصقل — بتتحمّل لوحدها بعد التطبيق، ولو الملف مش موجود التطبيق بيفضل زي ما هو. */
-(function () {
-  try {
-    if (document.getElementById("wird-polish-loader")) return;
-    var s = document.createElement("script");
-    s.id = "wird-polish-loader";
-    s.src = "wird-polish.js?v=2";
-    s.async = true;
-    document.head.appendChild(s);
-  } catch (e) {}
-})();
