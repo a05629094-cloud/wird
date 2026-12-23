@@ -91,7 +91,7 @@
     "  .wq-launch>button{font-size:10.5px;padding:10px 3px;letter-spacing:-.2px;}",
     "  .wird-qbar .wird-qname{font-size:13px;}",
     "  .wird-main{padding:10px 12px calc(20px + env(safe-area-inset-bottom));}",
-    "  .wird-nav-btn{font-size:9.5px;letter-spacing:-.2px;padding:8px 0;gap:2px;}",
+    "  .wird-nav-btn{font-size:9px;letter-spacing:-.3px;padding:7px 1px;gap:2px;white-space:normal;line-height:1.2;text-align:center;}",
     "  .wird-brand{font-size:15px;letter-spacing:0;}",
     "}",
     /* ---------- احترام تقليل الحركة ---------- */
