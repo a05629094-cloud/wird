@@ -72,8 +72,9 @@
     root.innerHTML =
       '<div id="wsf-top">' +
         '<button id="wsf-close" type="button" aria-label="إغلاق">✕</button>' +
-        '<span id="wsf-t">حالات وِرد</span>' +
+        '<span id="wsf-t">تيك وِرد</span>' +
         '<span id="wsf-n"></span>' +
+        '<button id="wsf-up" type="button" aria-label="ارفع حالة" style="flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(244,239,226,.25);background:rgba(7,16,13,.55);color:#f4efe2;font-size:20px;line-height:1;cursor:pointer">＋</button>' +
       '</div>' +
       '<div id="wsf-scroll" tabindex="0"></div>';
     document.body.appendChild(root);
@@ -97,21 +98,44 @@
     rail.querySelector("#wsf-dl").addEventListener("click", downloadClip);
     rail.querySelector("#wsf-mute").addEventListener("click", toggleMute);
     root.querySelector("#wsf-close").addEventListener("click", close);
+    var upBtn = root.querySelector("#wsf-up");
+    if (upBtn) upBtn.addEventListener("click", pickVideo);
     scroller.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("keydown", onKey);
   }
 
+  function loadCommunity() {
+    return sbFetch("/rest/v1/" + CLIP_TABLE + "?select=id,file,poster,title,meta,created_at,user_id,wird_profiles(username)&order=created_at.desc&limit=200")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        return (rows || []).map(function (c) {
+          return {
+            id: c.id, file: c.file, url: pubUrl(c.file),
+            poster: c.poster, posterUrl: c.poster ? pubUrl(c.poster) : "",
+            title: c.title || "حالة من المجتمع", meta: c.meta || "",
+            date: c.created_at, community: true,
+            user: (c.wird_profiles && c.wird_profiles.username) || ""
+          };
+        });
+      })
+      .catch(function () { return []; });
+  }
+
   function loadList() {
     if (list) return Promise.resolve(list);
-    return fetch(FEED_URL, { cache: "no-cache" })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
+    return Promise.all([
+      fetch(FEED_URL, { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      loadCommunity()
+    ])
+      .then(function (res) {
+        var d = res[0], community = res[1] || [];
         list = (d && d.videos ? d.videos : []).slice().sort(function (a, b) {
           var oa = (typeof a.order === "number" ? a.order : 0);
           var ob = (typeof b.order === "number" ? b.order : 0);
           if (ob !== oa) return ob - oa;
           return String(b.date).localeCompare(String(a.date));
         });
+        list = community.concat(list);
         return list;
       })
       .catch(function () { list = []; return list; });
@@ -140,8 +164,8 @@
       vid.loop = true;
       vid.muted = true;
       vid.preload = "none";
-      if (v.poster) vid.dataset.poster = v.poster;   /* البوستر بيتحمّل بس للفيديو الحالي واللي جنبه */
-      vid.dataset.src = "status/" + v.file;
+      if (posterOf(v)) vid.dataset.poster = posterOf(v);
+      vid.dataset.src = srcOf(v);
       s.appendChild(vid);
       frag.appendChild(s);
       slides.push(s); vids.push(vid);
@@ -201,7 +225,7 @@
   function shareClip() {
     var v = list && list[idx];
     if (!v) return;
-    var url = location.origin + "/status/" + v.file;
+    var url = (v.url ? v.url : (location.origin + "/status/" + v.file));
     var txt = (v.title ? v.title + "\n" : "") + (v.text ? v.text + "\n" : "") + (v.meta ? "(" + v.meta + ")\n" : "") + url;
     if (navigator.share) {
       navigator.share({ title: v.title || "حالة وِرد", text: txt, url: url }).catch(function () {});
@@ -233,7 +257,7 @@
     var v = list && list[idx];
     if (!v) return;
     var a = document.createElement("a");
-    a.href = "status/" + v.file;
+    a.href = srcOf(v);
     a.download = v.file;
     a.rel = "noopener";
     document.body.appendChild(a); a.click(); a.remove();
@@ -286,6 +310,15 @@
   var SB = "https://hhlcomqjantwreqlepwc.supabase.co";
   var SBK = "sb_publishable_tB4L62FX3e7oUx8qqzzHZA_CWLG8sTv";
   var CM_TABLE = "wird_comments";
+  var CLIP_TABLE = "wird_clips";
+  var BUCKET = "wird-clips";
+  var ADMIN_EMAIL = "aslamahmedgamal123@gmail.com";
+  var MAX_BYTES = 40 * 1024 * 1024;
+  var MAX_SECS = 60;
+  function pubUrl(p) { return SB + "/storage/v1/object/public/" + BUCKET + "/" + p; }
+  function srcOf(v) { return (v && v.url) ? v.url : ("status/" + (v ? v.file : "")); }
+  function posterOf(v) { if (!v) return ""; return v.posterUrl || (v.poster ? ("status/" + v.poster) : ""); }
+  function isAdmin() { var s = authToken(); return !!(s && s.email && s.email.toLowerCase() === ADMIN_EMAIL); }
 
   function authToken() {
     try {
@@ -414,7 +447,7 @@
 
   function loadComments(v, box) {
     box.textContent = "بنجيب التعليقات…";
-    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,author,created_at&order=created_at.asc")
+    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,created_at,wird_profiles(username)&order=created_at.asc")
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (rows) {
         if (!rows.length) { box.innerHTML = '<p style="opacity:.7">مفيش تعليقات لسه. كن أول واحد.</p>'; return; }
@@ -430,13 +463,13 @@
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee)";
     var who = document.createElement("b");
     who.style.cssText = "flex:0 0 auto;font-size:12.5px;color:var(--accent,#0e6a5b)";
-    who.textContent = (c.author || "مستخدم") + ":";
+    who.textContent = ((c.wird_profiles && c.wird_profiles.username) || c.author || "مستخدم") + ":";
     var body = document.createElement("span");
     body.style.flex = "1";
     body.textContent = c.body;
     row.appendChild(who); row.appendChild(body);
     var sess = authToken();
-    if (sess && sess.id && c.user_id === sess.id) {
+    if (sess && ((sess.id && c.user_id === sess.id) || isAdmin())) {
       var del = document.createElement("button");
       del.type = "button"; del.textContent = "حذف";
       del.style.cssText = "flex:0 0 auto;border:0;background:transparent;color:#b33;font-size:12px;cursor:pointer";
@@ -495,7 +528,7 @@
   function load(i) {
     var vid = vids[i];
     if (!vid) return;
-    if (!vid.poster && vid.dataset.poster) vid.poster = "status/" + vid.dataset.poster;
+    if (!vid.poster && vid.dataset.poster) vid.poster = vid.dataset.poster.indexOf("http") === 0 ? vid.dataset.poster : ("status/" + vid.dataset.poster);
     if (!vid.getAttribute("src") && vid.dataset.src) vid.setAttribute("src", vid.dataset.src);
   }
 
@@ -565,6 +598,7 @@
     build();
     root.hidden = false;
     opened = true;
+    try { root._oldTitle = document.title; document.title = "تيك وِرد — وِرد"; } catch (e) {}
     document.documentElement.style.overflow = "hidden";
     try { history.pushState({ wirdStatus: 1 }, ""); pushed = true; } catch (e) {}
     loadList().then(function () {
@@ -579,6 +613,7 @@
     for (var i = 0; i < vids.length; i++) { try { vids[i].pause(); } catch (e) {} }
     root.hidden = true;
     opened = false;
+    try { if (root._oldTitle) document.title = root._oldTitle; } catch (e) {}
     document.documentElement.style.overflow = "";
     if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
   }
@@ -604,8 +639,8 @@
       '<span style="flex:0 0 auto;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.16);' +
       'display:flex;align-items:center;justify-content:center;font-size:20px">▶</span>' +
       '<span style="flex:1;text-align:start;line-height:1.5">' +
-      '<b style="display:block;font-size:15px">قلّب الحالات فيديو</b>' +
-      '<span style="display:block;font-size:12px;opacity:.85;margin-top:2px">اسحب لفوق — فيديو ورا فيديو زي التيك توك</span>' +
+      '<b style="display:block;font-size:15px">تيك وِرد</b>' +
+      '<span style="display:block;font-size:12px;opacity:.85;margin-top:2px">قلّب الحالات فيديو — اسحب لفوق</span>' +
       '</span><span style="flex:0 0 auto;font-size:18px;opacity:.8">‹</span></span>';
     btn.style.cssText = "width:100%;margin:0 0 14px;padding:14px 16px;border:0;border-radius:20px;cursor:pointer;" +
       "background:var(--accent,#0e6a5b);color:var(--on-accent,#fff);font:inherit;font-weight:700;" +
@@ -618,11 +653,200 @@
   if (window.MutationObserver) {
     new MutationObserver(function () {
       if (moTimer) return;
-      moTimer = setTimeout(function () { moTimer = null; try { addEntry(); } catch (e) {} }, 250);
+      moTimer = setTimeout(function () { moTimer = null; try { addEntry(); } catch (e) {} try { addModLink(); } catch (e) {} }, 250);
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addEntry);
   else addEntry();
+  /* اسم المستخدم: لو داخل بحساب ولسه على الاسم التلقائي نسأله مرة */
+  setTimeout(function () {
+    try {
+      loadProfile().then(function (p) {
+        if (authToken() && isAutoName(p)) askUsername();
+        try { addModLink(); } catch (e) {}
+      });
+    } catch (e) {}
+  }, 1500);
+
+
+  /* ---------- اسم المستخدم ---------- */
+  var myProfile = null;
+  function loadProfile() {
+    var sess = authToken();
+    if (!sess || !sess.id) return Promise.resolve(null);
+    if (myProfile) return Promise.resolve(myProfile);
+    return sbFetch("/rest/v1/wird_profiles?id=eq." + sess.id + "&select=username")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { myProfile = (rows && rows[0]) ? rows[0] : null; return myProfile; })
+      .catch(function () { return null; });
+  }
+  function isAutoName(p) { return !p || !p.username || /^wird_[0-9a-f]{8}$/i.test(p.username); }
+  function askUsername() {
+    if (document.getElementById("wsf-un")) return;
+    var sheet = document.createElement("div");
+    sheet.id = "wsf-un";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:10003;background:rgba(4,10,8,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    sheet.innerHTML =
+      '<div style="width:100%;max-width:340px;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px;padding:18px">' +
+      '<b style="display:block;font-size:16px;margin-bottom:6px">اختار اسم المستخدم</b>' +
+      '<p style="margin:0 0 12px;font-size:12.5px;opacity:.75;line-height:1.8">ده اللي هيظهر على تعليقاتك وحالاتك. حروف إنجليزي وأرقام و_ من ٣ لـ٢٠.</p>' +
+      '<input id="wsf-un-in" type="text" maxlength="20" placeholder="username" dir="ltr" style="width:100%;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;background:var(--bg,#faf7f0);color:inherit">' +
+      '<div id="wsf-un-err" style="font-size:11.5px;color:#b3261e;padding:6px 2px 0;min-height:14px"></div>' +
+      '<button id="wsf-un-save" type="button" style="width:100%;margin-top:6px;border:0;border-radius:12px;padding:12px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">حفظ الاسم</button>' +
+      '</div>';
+    document.body.appendChild(sheet);
+    var inp = sheet.querySelector("#wsf-un-in");
+    var err = sheet.querySelector("#wsf-un-err");
+    inp.focus();
+    sheet.querySelector("#wsf-un-save").addEventListener("click", function () {
+      var name = (inp.value || "").trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { err.textContent = "الاسم لازم يكون ٣-٢٠ حرف إنجليزي أو رقم أو _"; return; }
+      err.textContent = "";
+      var sess = authToken();
+      if (!sess || !sess.id) { err.textContent = "سجّل دخولك الأول"; return; }
+      sbFetch("/rest/v1/wird_profiles?id=eq." + sess.id, {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ username: name })
+      }).then(function (r) {
+        if (r.status === 409 || r.status === 400) { err.textContent = "الاسم ده محجوز — جرّب غيره"; return; }
+        if (!r.ok) { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; return; }
+        myProfile = { username: name };
+        sheet.remove();
+        flash("اسمك بقى " + name);
+      }).catch(function () { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; });
+    });
+  }
+
+  /* ---------- رفع حالة ---------- */
+  function pickVideo() {
+    if (!authToken()) { askSignIn(); return; }
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "video/*";
+    inp.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.appendChild(inp);
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      inp.remove();
+      if (f) checkVideo(f);
+    });
+    inp.click();
+  }
+  function checkVideo(file) {
+    if (!/^video\//.test(file.type || "")) { flash("الملف لازم يكون فيديو"); return; }
+    if (file.size > MAX_BYTES) { flash("الفيديو أكبر من ٤٠ ميجا — قلّله الأول"); return; }
+    var probe = document.createElement("video");
+    probe.preload = "metadata";
+    var u = URL.createObjectURL(file);
+    probe.src = u;
+    probe.addEventListener("loadedmetadata", function () {
+      var d = probe.duration || 0, w = probe.videoWidth || 0, h = probe.videoHeight || 0;
+      URL.revokeObjectURL(u);
+      if (d > MAX_SECS + 0.5) { flash("الفيديو أطول من دقيقة — قصّه الأول"); return; }
+      if (w && h) {
+        var r = w / h;
+        if (r < 0.5 || r > 0.65) { flash("لازم يكون طولي ٩:١٦ زي حالات وِرد"); return; }
+      }
+      uploadVideo(file, d);
+    });
+    probe.addEventListener("error", function () { URL.revokeObjectURL(u); flash("مش قادر أقرا الفيديو ده"); });
+  }
+  function uploadVideo(file, dur) {
+    var sess = authToken();
+    if (!sess) { askSignIn(); return; }
+    var ext = (String(file.name).match(/\.(\w+)$/) || [null, "mp4"])[1].toLowerCase();
+    var name = "u" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + "." + ext;
+    flash("بنرفع الفيديو…");
+    ensureSession().then(function () {
+      var tok = (authToken() || {}).access_token || SBK;
+      return fetch(SB + "/storage/v1/object/" + BUCKET + "/" + name, {
+        method: "POST",
+        headers: { apikey: SBK, Authorization: "Bearer " + tok, "Content-Type": file.type || "video/mp4", "x-upsert": "false" },
+        body: file
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return sbFetch("/rest/v1/" + CLIP_TABLE, {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ file: name, title: "", meta: "", duration: dur, bytes: file.size })
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      list = null;
+      return loadList().then(function () { render(); flash("اترفع — بقى أول الفيد"); });
+    }).catch(function (e) {
+      var code = String((e && e.message) || "");
+      flash(code === "401" || code === "403" ? "لازم تسجّل دخول الأول" : "الرفع فشل — جرّب تاني");
+    });
+  }
+
+  /* ---------- قايمة الحالات المرفوعة (له هو بس) ---------- */
+  function openModeration() {
+    if (!isAdmin()) return;
+    sbFetch("/rest/v1/" + CLIP_TABLE + "?select=id,file,title,created_at,bytes,wird_profiles(username)&order=created_at.desc&limit=200")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var sheet = document.createElement("div");
+        sheet.id = "wsf-mod";
+        sheet.style.cssText = "position:fixed;inset:0;z-index:10004;background:rgba(4,10,8,.55);display:flex;align-items:flex-end";
+        var body = (rows || []).map(function (c, i) {
+          var who = (c.wird_profiles && c.wird_profiles.username) || "مستخدم";
+          var when = String(c.created_at || "").replace("T", " ").slice(0, 16);
+          return '<div class="wsf-mod-row" data-i="' + i + '" style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee)">' +
+            '<video src="' + pubUrl(c.file) + '#t=0.3" muted playsinline preload="metadata" style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#07100d"></video>' +
+            '<div style="flex:1;min-width:0"><b style="display:block;font-size:13px">' + who + '</b>' +
+            '<span style="display:block;font-size:11.5px;opacity:.7">' + when + ' · ' + Math.round((c.bytes || 0) / 1024) + ' KB</span></div>' +
+            '<button type="button" class="wsf-mod-del" data-id="' + c.id + '" data-file="' + c.file + '" style="border:0;background:transparent;color:#b3261e;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:8px">حذف</button>' +
+            '</div>';
+        }).join("");
+        sheet.innerHTML =
+          '<div style="width:100%;max-height:80vh;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:22px 22px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 12px)">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="flex:1;font-size:15px">الحالات المرفوعة (' + (rows || []).length + ')</b>' +
+          '<button id="wsf-mod-x" type="button" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line,#e4ddcd);background:transparent;font-size:15px;cursor:pointer">✕</button></div>' +
+          '<div id="wsf-mod-list" style="flex:1;min-height:80px;overflow:auto;font-size:13px">' + (body || '<p style="opacity:.7">مفيش حالات مرفوعة لسه.</p>') + '</div></div>';
+        document.body.appendChild(sheet);
+        sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.remove(); });
+        sheet.querySelector("#wsf-mod-x").addEventListener("click", function () { sheet.remove(); });
+        Array.prototype.forEach.call(sheet.querySelectorAll(".wsf-mod-del"), function (b) {
+          b.addEventListener("click", function () {
+            var id = b.getAttribute("data-id"), f = b.getAttribute("data-file");
+            b.disabled = true;
+            b.textContent = "بنمسح…";
+            deleteClip(id, f, b);
+          });
+        });
+      });
+  }
+  function deleteClip(id, file, btn) {
+    var sess = authToken();
+    ensureSession().then(function () {
+      var tok = (authToken() || {}).access_token || SBK;
+      return fetch(SB + "/storage/v1/object/" + BUCKET + "/" + file, { method: "DELETE", headers: { apikey: SBK, Authorization: "Bearer " + tok } });
+    }).then(function () {
+      return sbFetch("/rest/v1/" + CLIP_TABLE + "?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      var row = btn.closest(".wsf-mod-row");
+      if (row) row.remove();
+      list = null;
+      flash("اتمسح من الفيد ومن التخزين");
+      if (opened) { loadList().then(function () { render(); }); }
+    }).catch(function () { btn.disabled = false; btn.textContent = "حذف"; flash("المسح فشل — جرّب تاني"); });
+  }
+  function addModLink() {
+    if (!isAdmin()) return;
+    var favs = document.getElementById("m-favs");
+    if (!favs || document.getElementById("wsf-mod-link")) return;
+    var sec = document.createElement("div");
+    sec.className = "wird-more-sec";
+    sec.id = "wsf-mod-link";
+    sec.innerHTML = '<div class="wird-more-h">حالات المجتمع</div>' +
+      '<div class="wird-chips"><button type="button" id="wsf-mod-open">الحالات المرفوعة</button></div>';
+    var parent = favs.parentNode;
+    if (parent && parent.parentNode) parent.parentNode.insertBefore(sec, parent);
+    var b = sec.querySelector("#wsf-mod-open");
+    if (b) b.addEventListener("click", openModeration);
+  }
 
   window.WirdStatusFeed = { open: open, close: close, count: function () { return list ? list.length : 0; } };
 })();
