@@ -261,6 +261,9 @@ function initApp(root, options) {
         '<button class="wird-nav-btn" type="button" data-tab="status">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.6" width="16" height="18.8" rx="4"/><path d="M10.4 8.8v6.4l5-3.2z" fill="currentColor" stroke="none"/></svg>' +
           '<span>وِرد الحالة</span></button>' +
+        '<button class="wird-nav-btn" type="button" data-tab="tiktok">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.2a3.2 3.2 0 1 1-3.2-3.2c.4 0 .8.07 1.2.2"/><path d="M9 18.2V6.6l7.2 1.9"/><path d="M16.2 8.5v9.7"/></svg>' +
+          '<span>تيك وِرد</span></button>' +
       '</nav>' +
       '<div class="wird-sheet-wrap" id="sheet-wrap" hidden>' +
         '<div class="wird-sheet-bg" data-act="close-sheet"></div>' +
@@ -3992,6 +3995,10 @@ function initApp(root, options) {
   });
   Array.prototype.forEach.call(root.querySelectorAll(".wird-nav-btn"), function (b) {
     b.addEventListener("click", function () {
+      if (b.getAttribute("data-tab") === "tiktok") {
+        if (window.WirdStatusFeed && window.WirdStatusFeed.open) window.WirdStatusFeed.open();
+        return;
+      }
       state.tab = b.getAttribute("data-tab"); save(); paintTabs();
       if (state.tab === "adhkar") { renderAdhkar(); }
       if (state.tab === "prayer") { paintPrayer(); }

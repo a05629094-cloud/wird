@@ -9,7 +9,14 @@
   var CSS = [
     "#wsf{position:fixed;inset:0;z-index:9996;background:#07100d;color:#f4efe2;display:flex;flex-direction:column;}",
     "#wsf[hidden]{display:none!important;}",
-    "#wsf-top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 4px;",
+    "#wsf-tabs{display:flex;gap:14px;flex:1;justify-content:center;}",
+    ".wsf-tab{background:transparent;border:0;color:#f4efe2;font:inherit;font-size:14px;font-weight:700;opacity:.55;cursor:pointer;padding:4px 2px;border-bottom:2px solid transparent;}",
+    ".wsf-tab.on{opacity:1;border-bottom-color:#f4efe2;}",
+    "#wsf-chips{flex:1 0 100%;display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none;}",
+    "#wsf-chips::-webkit-scrollbar{display:none;}",
+    ".wsf-chip{flex:0 0 auto;border:1px solid rgba(244,239,226,.3);background:rgba(7,16,13,.45);color:#f4efe2;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;}",
+    ".wsf-chip.on{background:#f4efe2;color:#0b1a15;border-color:#f4efe2;font-weight:700;}",
+    "#wsf-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 4px;",
     "  background:linear-gradient(180deg,rgba(7,16,13,.92),rgba(7,16,13,0));position:relative;z-index:2;}",
     "#wsf-close{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(244,239,226,.25);",
     "  background:rgba(7,16,13,.55);color:#f4efe2;font-size:17px;cursor:pointer;}",
@@ -77,7 +84,11 @@
     root.innerHTML =
       '<div id="wsf-top">' +
         '<button id="wsf-close" type="button" aria-label="إغلاق">✕</button>' +
-        '<span id="wsf-t">تيك وِرد</span>' +
+        '<div id="wsf-tabs">' +
+          '<button type="button" class="wsf-tab on" id="wsf-tab-you">لك</button>' +
+          '<button type="button" class="wsf-tab" id="wsf-tab-fol">متابَعين</button>' +
+        '</div>' +
+        '<div id="wsf-chips"></div>' +
         '<span id="wsf-n"></span>' +
         '<button id="wsf-up" type="button" aria-label="ارفع حالة" style="flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(244,239,226,.25);background:rgba(7,16,13,.55);color:#f4efe2;font-size:20px;line-height:1;cursor:pointer">＋</button>' +
       '</div>' +
@@ -108,6 +119,12 @@
     rail.querySelector("#wsf-dl").addEventListener("click", downloadClip);
     rail.querySelector("#wsf-mute").addEventListener("click", toggleMute);
     root.querySelector("#wsf-close").addEventListener("click", close);
+    root.querySelector("#wsf-tab-you").addEventListener("click", function () { setTab("you"); });
+    root.querySelector("#wsf-tab-fol").addEventListener("click", function () {
+      if (!authToken()) { if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(function () { setTab("fol"); }); return; } }
+      setTab("fol");
+    });
+    buildChips();
     var upBtn = root.querySelector("#wsf-up");
     if (upBtn) upBtn.addEventListener("click", pickVideo);
     scroller.addEventListener("scroll", onScroll, { passive: true });
@@ -148,6 +165,7 @@
           return String(b.date).localeCompare(String(a.date));
         });
         list = community.concat(list);
+        allList = list;
         return list;
       })
       .catch(function () { list = []; return list; });
@@ -716,6 +734,50 @@
     });
   }
 
+  var tab = "you", chip = "", allList = null;
+  var CHIPS = [{ k: "", t: "الكل" }, { k: "dua", t: "أدعية" }, { k: "ayah", t: "آيات" }, { k: "dhikr", t: "أذكار" }, { k: "salawat", t: "صلوات" }];
+  function buildChips() {
+    var box = root.querySelector("#wsf-chips");
+    if (!box || box.__done) return;
+    box.__done = true;
+    CHIPS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "wsf-chip" + (c.k === chip ? " on" : "");
+      b.textContent = c.t;
+      b.dataset.k = c.k;
+      b.addEventListener("click", function () {
+        chip = c.k;
+        box.querySelectorAll(".wsf-chip").forEach(function (x) { x.classList.toggle("on", x.dataset.k === chip); });
+        applyFilter();
+      });
+      box.appendChild(b);
+    });
+  }
+  function setTab(t) {
+    tab = t;
+    var y = root.querySelector("#wsf-tab-you"), f = root.querySelector("#wsf-tab-fol");
+    if (y) y.classList.toggle("on", t === "you");
+    if (f) f.classList.toggle("on", t === "fol");
+    loadFollows().then(applyFilter);
+  }
+  function applyFilter() {
+    if (!allList) return;
+    var out = allList.filter(function (x) {
+      if (tab === "fol" && !(x.user_id && following(x.user_id))) return false;
+      if (chip && x.type !== chip) return false;
+      return true;
+    });
+    list = out;
+    render();
+    if (!out.length) {
+      var m = document.createElement("div");
+      m.className = "wsf-msg";
+      m.textContent = tab === "fol" ? "لسه مش متابع حد عنده حالات. تابع من زر ＋ جانب أي حالة." : "مفيش حالات في الموضوع ده.";
+      scroller.appendChild(m);
+    }
+  }
+
   function paint(i) {
     idx = Math.max(0, Math.min(slides.length - 1, i));
     var n = root.querySelector("#wsf-n");
@@ -1135,9 +1197,39 @@
       if (opened) { loadList().then(function () { render(); }); }
     }).catch(function () { btn.disabled = false; btn.textContent = "حذف"; flash("المسح فشل — جرّب تاني"); });
   }
+  (function navCss() {
+    if (document.getElementById("wsf-navcss")) return;
+    var st = document.createElement("style");
+    st.id = "wsf-navcss";
+    st.textContent =
+      "@media (max-width:400px){.wird-nav .wird-nav-btn span{display:none}" +
+      ".wird-nav .wird-nav-btn.is-on span{display:block;font-size:10px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis}" +
+      ".wird-nav .wird-nav-btn{padding:9px 2px}.wird-nav .wird-nav-btn svg{width:21px;height:21px}}";
+    document.head.appendChild(st);
+  })();
+
   function addMoreLinks() {
     var favs = document.getElementById("m-favs");
     if (!favs) return;
+    if (authToken() && !document.getElementById("wsf-me-row")) {
+      var row = document.createElement("div");
+      row.id = "wsf-me-row";
+      row.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 10px;border:1px solid var(--line,#e4ddcd);border-radius:14px;cursor:pointer;background:var(--surface2,#f4eee1)";
+      row.innerHTML = '<div id="wsf-me-av" style="width:42px;height:42px;border-radius:50%;overflow:hidden;flex:0 0 auto;background:#0e6a5b;color:#fff;display:flex;align-items:center;justify-content:center;font:700 16px system-ui"></div>' +
+        '<div style="flex:1;min-width:0"><b id="wsf-me-name" style="display:block;font-size:14px">اسمك وصورتك</b>' +
+        '<span style="font-size:11.5px;opacity:.65">دوس تغيّر الاسم أو الصورة</span></div>' +
+        '<span style="opacity:.45">›</span>';
+      var host0 = favs.parentNode && favs.parentNode.parentNode ? favs.parentNode.parentNode : favs.parentNode;
+      if (host0) host0.insertBefore(row, host0.firstChild);
+      row.addEventListener("click", function () { askUsername(); });
+      (function paintMe() {
+        var box = row.querySelector("#wsf-me-av"), nm = row.querySelector("#wsf-me-name");
+        if (!box || !nm) return;
+        var p = myProfile || {};
+        box.innerHTML = p.avatar_url ? '<img src="' + pubUrl(p.avatar_url) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : esc(String(p.username || "و").slice(0, 1));
+        nm.textContent = p.username && !isAutoName(p) ? p.username : "اسمك وصورتك";
+      })();
+    }
     if (authToken() && !document.getElementById("wsf-me-link")) {
       var sec0 = document.createElement("div");
       sec0.className = "wird-more-sec";
