@@ -181,6 +181,7 @@
   function likeKey(v) { return v ? (v.date || "") + "|" + (v.file || "") : ""; }
   function isLiked(v) { return !!likes()[likeKey(v)]; }
   function toggleLike() {
+    if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(toggleLike); return; }
     var v = list && list[idx];
     if (!v) return;
     var all = likes(), k = likeKey(v);
@@ -285,6 +286,7 @@
     } catch (e) { return false; }
   }
   function toggleFav() {
+    if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(toggleFav); return; }
     var v = list && list[idx];
     if (!v) return;
     try {
@@ -355,6 +357,28 @@
   function askSignIn() {
     try { if (window.WirdAuth && window.WirdAuth.open) window.WirdAuth.open(); } catch (e) {}
   }
+  /* الضيف يتفرج بس — أي تفاعل يفتح الدخول وبعد الدخول نكمّل نفس الحركة */
+  var pendingAfter = null, pendingTimer = null;
+  function afterSignIn(fn) {
+    pendingAfter = fn;
+    if (pendingTimer) clearInterval(pendingTimer);
+    var started = Date.now();
+    pendingTimer = setInterval(function () {
+      if (authToken()) {
+        clearInterval(pendingTimer); pendingTimer = null;
+        var f = pendingAfter; pendingAfter = null;
+        if (f) setTimeout(f, 400);
+      } else if (Date.now() - started > 300000) {
+        clearInterval(pendingTimer); pendingTimer = null; pendingAfter = null;
+      }
+    }, 800);
+  }
+  function gate(msg) {
+    if (authToken()) return true;
+    flash(msg || "سجّل دخولك الأول عشان تعمل كده");
+    askSignIn();
+    return false;
+  }
   /* توكن سوبابيز بيعيش ساعة، والتطبيق مش بيجدده — فبنقرا صلاحيته من الـ JWT نفسه */
   function jwtExp(t) {
     try {
@@ -424,6 +448,7 @@
   }
 
   function openComments() {
+    if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(openComments); return; }
     var v = list && list[idx];
     if (!v) return;
     var old = document.getElementById("wsf-cm");
