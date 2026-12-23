@@ -2442,6 +2442,8 @@ function initApp(root, options) {
       .catch(function () { QURAN_TEXT_P = null; return false; });
     return QURAN_TEXT_P;
   }
+  /* نجيب النص في الخلفية بعد ما التطبيق يفتح — مش على مسار الإقلاع */
+  setTimeout(function () { try { loadQuranText(); } catch (e) {} }, 900);
   function qIndex() {
     if (QIDX) return QIDX;
     if (!quranHasText()) { loadQuranText(); return []; }
@@ -4051,8 +4053,3 @@ window.WIRD_GOTO_AYAH = function (s, a) { try { goToAyah(s, a); } catch (e) {} }
 window.WIRD_MARK_HIFZ = function (s, a) { try { state.hifz[s + ":" + a] = true; save(); if (state.tab === "quran") renderQuran(); } catch (e) {} };
 window.WIRD_IS_HIFZ = function (s, a) { try { return !!state.hifz[s + ":" + a]; } catch (e) { return false; } };
 initApp(document.getElementById("root"));
-/* نص المصحف بيتبعت في الخلفية بعد ما التطبيق يفتح — مش على مسار الإقلاع */
-try {
-  if (window.requestIdleCallback) requestIdleCallback(function () { try { loadQuranText(); } catch (e) {} }, { timeout: 4000 });
-  else setTimeout(function () { try { loadQuranText(); } catch (e) {} }, 1200);
-} catch (e) {}
