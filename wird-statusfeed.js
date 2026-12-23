@@ -31,6 +31,9 @@
     "  background:linear-gradient(0deg,rgba(7,16,13,.88),rgba(7,16,13,0));pointer-events:none;}",
     ".wsf-cap b{display:block;font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.7;font-weight:600;}",
     ".wsf-cap span{display:block;font-size:12px;opacity:.72;margin-top:4px;}",
+    ".wsf-cap .wsf-tag{display:inline-block;pointer-events:auto;color:#8ee0c8;font-weight:700;margin-inline-end:6px;cursor:pointer;}",
+    ".wsf-cap .wsf-meta{display:flex;align-items:center;gap:10px;margin-top:6px;pointer-events:auto;}",
+    "#wsf-explore{background:transparent;border:0;color:#f4efe2;font:inherit;font-size:13px;font-weight:700;opacity:.75;cursor:pointer;padding:4px 2px;white-space:nowrap;}",
     ".wsf-rail{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:3;",
     "  display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none;}",
     ".wsf-act{pointer-events:auto;width:46px;height:46px;border:0;background:transparent;padding:0;margin:0;",
@@ -88,6 +91,7 @@
           '<button type="button" class="wsf-tab on" id="wsf-tab-you">لك</button>' +
           '<button type="button" class="wsf-tab" id="wsf-tab-fol">متابَعين</button>' +
         '</div>' +
+        '<button type="button" id="wsf-explore">استكشف</button>' +
 
 
       '</div>' +
@@ -123,6 +127,7 @@
     rail.querySelector("#wsf-dl").addEventListener("click", downloadClip);
     rail.querySelector("#wsf-mute").addEventListener("click", toggleMute);
     root.querySelector("#wsf-close").addEventListener("click", close);
+    root.querySelector("#wsf-explore").addEventListener("click", openExplore);
     root.querySelector("#wsf-tab-you").addEventListener("click", function () { setTab("you"); });
     root.querySelector("#wsf-tab-fol").addEventListener("click", function () {
       if (!authToken()) { if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(function () { setTab("fol"); }); return; } }
@@ -198,6 +203,10 @@
       if (posterOf(v)) vid.dataset.poster = posterOf(v);
       vid.dataset.src = srcOf(v);
       s.appendChild(vid);
+      var cap = document.createElement("div");
+      cap.className = "wsf-cap";
+      cap.innerHTML = '<b></b><span></span>';
+      s.appendChild(cap);
       frag.appendChild(s);
       slides.push(s); vids.push(vid);
     });
@@ -267,16 +276,24 @@
   function shareClip() {
     var v = list && list[idx];
     if (!v) return;
-    var url = (v.url ? v.url : (location.origin + "/status/" + v.file));
-    var txt = (v.title ? v.title + "\n" : "") + (v.text ? v.text + "\n" : "") + (v.meta ? "(" + v.meta + ")\n" : "") + url;
-    if (navigator.share) {
-      navigator.share({ title: v.title || "حالة وِرد", text: txt, url: url }).catch(function () {});
-      return;
+    var url = v.url ? v.url : (location.origin + "/status/" + v.file);
+    var txt = (v.title ? v.title + "\n" : "") + (v.meta ? "(" + v.meta + ")\n" : "") + url;
+    function linkShare() {
+      if (navigator.share) { navigator.share({ title: v.title || "حالة وِرد", text: txt, url: url }).catch(function () {}); return; }
+      var wa = "https://wa.me/?text=" + encodeURIComponent(txt);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { flash("اتنسخ — الصقه في واتساب"); }).catch(function () { window.open(wa, "_blank"); });
+      } else window.open(wa, "_blank");
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(function () { flash("اتنسخ — الصقه في واتساب"); })
-        .catch(function () { flash("مش قادر أشارك"); });
-    } else flash("مش قادر أشارك");
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("x");
+      return r.blob();
+    }).then(function (b) {
+      var f = new File([b], (v.file || "wird.mp4"), { type: b.type || "video/mp4" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], text: txt }).catch(function () { linkShare(); });
+      } else linkShare();
+    }).catch(function () { linkShare(); });
   }
   function flash(msg) {
     var t = document.getElementById("wsf-flash");
@@ -745,6 +762,262 @@
     });
   }
 
+  function openClipMenu(v) {
+    var old = document.getElementById("wsf-cmenu");
+    if (old) old.remove();
+    var a = authorOf(v);
+    var sheet = document.createElement("div");
+    sheet.id = "wsf-cmenu";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:10006;background:rgba(4,10,8,.5);display:flex;align-items:flex-end";
+    sheet.innerHTML = '<div style="width:100%;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);direction:rtl">' +
+      '<button type="button" id="wsf-cm-rep" style="width:100%;text-align:start;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">إبلاغ عن الحالة</button>' +
+      (a.id && a.id !== myId() ? '<button type="button" id="wsf-cm-blk" style="width:100%;text-align:start;border:0;background:transparent;color:#b3261e;font:inherit;font-size:14px;padding:14px 6px;cursor:pointer">حظر ' + esc(a.name) + '</button>' : '') +
+      '<button type="button" id="wsf-cm-cancel" style="width:100%;text-align:center;border:0;background:transparent;color:inherit;opacity:.65;font:inherit;font-size:13.5px;padding:14px 6px;cursor:pointer">إلغاء</button></div>';
+    document.body.appendChild(sheet);
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.remove(); });
+    sheet.querySelector("#wsf-cm-cancel").addEventListener("click", function () { sheet.remove(); });
+    sheet.querySelector("#wsf-cm-rep").addEventListener("click", function () {
+      if (!gate("سجّل دخولك الأول عشان تعمل كده")) { sheet.remove(); afterSignIn(function () { openClipMenu(v); }); return; }
+      var s2 = authToken();
+      sbFetch("/rest/v1/wird_reports", { method: "POST", body: JSON.stringify({ clip: v.file, reporter: s2.id, reason: "بلاغ من التطبيق" }) })
+        .then(function (r) { flash(r.ok ? "وصلنا البلاغ — شكرًا" : "مش قادر أبعت البلاغ"); }).catch(function () { flash("مش قادر أبعت البلاغ"); });
+      sheet.remove();
+    });
+    var blk = sheet.querySelector("#wsf-cm-blk");
+    if (blk) blk.addEventListener("click", function () {
+      var s2 = authToken();
+      if (!s2 || !s2.id) { sheet.remove(); askSignIn(); return; }
+      sbFetch("/rest/v1/wird_blocks", { method: "POST", body: JSON.stringify({ blocker: s2.id, blocked: a.id }) })
+        .then(function (r) {
+          flash(r.ok || r.status === 409 ? "اتحظر — مش هيظهر لك تاني" : "مش قادر أحظره");
+          blockedSet[a.id] = 1;
+          if (allList) { list = allList.filter(function (x) { return !blockedSet[x.user_id]; }); render(); paint(0); }
+        }).catch(function () { flash("مش قادر أحظره"); });
+      sheet.remove();
+    });
+  }
+  var blockedSet = {};
+  function loadBlocks() {
+    var me = myId();
+    if (!me) return Promise.resolve();
+    return sbFetch("/rest/v1/wird_blocks?blocker=eq." + me + "&select=blocked")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { (rows || []).forEach(function (x) { blockedSet[x.blocked] = 1; }); })
+      .catch(function () {});
+  }
+
+  var SEEN_KEY = "wird.notif.seen.v1";
+  function checkNotifs() {
+    var me = myId();
+    if (!me) return;
+    var seen = "";
+    try { seen = localStorage.getItem(SEEN_KEY) || ""; } catch (e) {}
+    var since = seen || new Date(Date.now() - 30 * 864e5).toISOString();
+    var files = (list || []).filter(function (x) { return x.user_id === me; }).map(function (x) { return x.file; });
+    var jobs = [ headCount("/rest/v1/wird_follows?followee_id=eq." + me + "&created_at=gt." + encodeURIComponent(since) + "&select=follower_id") ];
+    if (files.length) {
+      var q = files.map(function (f) { return encodeURIComponent(f); }).join(",");
+      jobs.push(headCount("/rest/v1/wird_likes?clip=in.(" + q + ")&created_at=gt." + encodeURIComponent(since) + "&select=clip"));
+      jobs.push(headCount("/rest/v1/wird_comments?clip=in.(" + q + ")&created_at=gt." + encodeURIComponent(since) + "&select=id"));
+    } else { jobs.push(Promise.resolve(0)); jobs.push(Promise.resolve(0)); }
+    Promise.all(jobs).then(function (n) {
+      var total = (n[0] || 0) + (n[1] || 0) + (n[2] || 0);
+      try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch (e) {}
+      if (total > 0) {
+        flash("عندك " + total + " تفاعل جديد");
+        var btn = document.getElementById("wa-btn");
+        if (btn && !btn.querySelector("#wa-dot")) {
+          var d = document.createElement("span");
+          d.id = "wa-dot";
+          d.textContent = total > 9 ? "9+" : String(total);
+          d.style.cssText = "position:absolute;top:-4px;inset-inline-end:-4px;min-width:16px;height:16px;border-radius:999px;background:#ff2d55;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px";
+          btn.style.position = "relative";
+          btn.appendChild(d);
+        }
+      }
+    }).catch(function () {});
+  }
+
+  var DDB = "wird-drafts", DSTORE = "drafts";
+  function dOpen() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DDB, 1);
+      r.onupgradeneeded = function () { try { r.result.createObjectStore(DSTORE); } catch (e) {} };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function draftSave(blob, name) {
+    return dOpen().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(DSTORE, "readwrite");
+        tx.objectStore(DSTORE).put({ blob: blob, name: name, at: Date.now() }, "current");
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { res(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function draftGet() {
+    return dOpen().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(DSTORE, "readonly");
+        var q = tx.objectStore(DSTORE).get("current");
+        q.onsuccess = function () { res(q.result || null); };
+        q.onerror = function () { res(null); };
+      });
+    }).catch(function () { return null; });
+  }
+  function draftClear() {
+    return dOpen().then(function (db) {
+      return new Promise(function (res) { var tx = db.transaction(DSTORE, "readwrite"); tx.objectStore(DSTORE).delete("current"); tx.oncomplete = function () { res(true); }; tx.onerror = function () { res(false); }; });
+    }).catch(function () { return false; });
+  }
+  function showDraftRow() {
+    draftGet().then(function (d) {
+      if (!d || !d.blob) return;
+      if (document.getElementById("wsf-draft")) return;
+      var box = document.createElement("div");
+      box.id = "wsf-draft";
+      box.style.cssText = "position:absolute;inset-inline:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:5;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(7,16,13,.82);color:#f4efe2;font-size:12.5px;direction:rtl";
+      box.innerHTML = '<span style="flex:1">عندك مسودة رفع محفوظة</span>';
+      var go = document.createElement("button");
+      go.type = "button"; go.textContent = "كمّل";
+      go.style.cssText = "border:0;border-radius:10px;padding:7px 14px;background:#0e6a5b;color:#fff;font:inherit;font-weight:700;cursor:pointer";
+      go.addEventListener("click", function () {
+        var f = new File([d.blob], d.name || "draft.mp4", { type: d.blob.type || "video/mp4" });
+        box.remove();
+        flash("بنرفع المسودة…");
+        uploadVideo(f, 0).then(function () { draftClear(); });
+      });
+      var del = document.createElement("button");
+      del.type = "button"; del.textContent = "امسح";
+      del.style.cssText = "border:0;background:transparent;color:#f4efe2;opacity:.7;font:inherit;font-size:12px;cursor:pointer";
+      del.addEventListener("click", function () { draftClear(); box.remove(); });
+      box.appendChild(go); box.appendChild(del);
+      root.appendChild(box);
+    });
+  }
+
+  function openExplore() {
+    var old = document.getElementById("wsf-exp");
+    if (old) old.remove();
+    var page = document.createElement("div");
+    page.id = "wsf-exp";
+    page.style.cssText = "position:fixed;inset:0;z-index:10004;background:var(--bg,#faf7f0);color:var(--text,#1d2a24);display:flex;flex-direction:column;overflow:auto;direction:rtl";
+    page.innerHTML =
+      '<div style="display:flex;align-items:center;padding:12px 14px 2px">' +
+        '<button id="wsf-exp-x" type="button" aria-label="إغلاق" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit;padding:6px">✕</button>' +
+        '<b style="flex:1;text-align:center;font-size:15px;margin-inline-end:32px">استكشف</b></div>' +
+      '<div style="text-align:center;font-size:12.5px;opacity:.65;padding:0 16px 12px">الأكتر تفاعل في آخر أسبوع</div>' +
+      '<div id="wsf-exp-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px 40px"></div>';
+    document.body.appendChild(page);
+    page.querySelector("#wsf-exp-x").addEventListener("click", function () { page.remove(); });
+    var grid = page.querySelector("#wsf-exp-grid");
+    var since = new Date(Date.now() - 7 * 864e5).toISOString();
+    Promise.all([
+      sbFetch("/rest/v1/wird_views?created_at=gte." + since + "&select=clip&limit=2000").then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+      sbFetch("/rest/v1/wird_likes?created_at=gte." + since + "&select=clip&limit=2000").then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+    ]).then(function (res) {
+      var sc = {};
+      (res[0] || []).forEach(function (x) { sc[x.clip] = (sc[x.clip] || 0) + 1; });
+      (res[1] || []).forEach(function (x) { sc[x.clip] = (sc[x.clip] || 0) + 3; });
+      var ranked = (list || []).slice().sort(function (a, b) { return (sc[b.file] || 0) - (sc[a.file] || 0); }).slice(0, 12);
+      grid.innerHTML = "";
+      ranked.forEach(function (x) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.style.cssText = "position:relative;aspect-ratio:9/16;border:0;padding:0;border-radius:8px;overflow:hidden;background:#0b1a15;cursor:pointer";
+        var po = posterOf(x);
+        b.innerHTML = (po ? '<img src="' + po + '" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">' : '<span style="color:#f4efe2;font-size:22px">▶</span>') +
+          '<span style="position:absolute;bottom:4px;inset-inline-start:6px;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000">' + (sc[x.file] || 0) + '</span>';
+        b.addEventListener("click", function () {
+          page.remove();
+          var i = list.indexOf(x);
+          if (i >= 0) { paint(i); scroller.scrollTo({ top: scroller.clientHeight * i, behavior: "auto" }); }
+        });
+        grid.appendChild(b);
+      });
+    });
+  }
+
+  var tagFilter = "";
+  var VIEW_KEY = "wird.viewer.v1";
+  function viewerId() {
+    try {
+      var v = localStorage.getItem(VIEW_KEY);
+      if (!v) { v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem(VIEW_KEY, v); }
+      return v;
+    } catch (e) { return "v0"; }
+  }
+  var vCount = {}, vSeen = {};
+  function paintCaption() {
+    var v = list && list[idx];
+    if (!v) return;
+    var s = slides[idx];
+    if (!s) return;
+    var cap = s.querySelector(".wsf-cap");
+    if (!cap) return;
+    var b = cap.querySelector("b"), sp = cap.querySelector("span");
+    var title = v.title || "";
+    if (b) b.textContent = title;
+    if (!sp) return;
+    sp.innerHTML = "";
+    var tags = (title + " " + (v.meta || "")).match(/#[\u0600-\u06FF\w_]+/g) || [];
+    var seen = {};
+    tags.forEach(function (t) {
+      if (seen[t]) return;
+      seen[t] = 1;
+      var a = document.createElement("a");
+      a.className = "wsf-tag";
+      a.textContent = t;
+      a.addEventListener("click", function (e) { e.stopPropagation(); setTag(t); });
+      sp.appendChild(a);
+    });
+    var n = vCount[v.file];
+    var mt = document.createElement("span");
+    mt.className = "wsf-meta";
+    mt.style.cssText = "font-size:11.5px;opacity:.7";
+    mt.textContent = n === undefined ? "" : (n === 1 ? "مشاهدة واحدة" : n + " مشاهدة");
+    sp.appendChild(mt);
+    var dots = document.createElement("button");
+    dots.type = "button";
+    dots.textContent = "\u22ef";
+    dots.setAttribute("aria-label", "خيارات");
+    dots.style.cssText = "pointer-events:auto;border:0;background:transparent;color:#f4efe2;font-size:18px;line-height:1;opacity:.8;cursor:pointer;padding:0 4px";
+    dots.addEventListener("click", function (e) { e.stopPropagation(); openClipMenu(v); });
+    sp.appendChild(dots);
+    if (n === undefined) fetchViews(v.file);
+    recordView(v);
+  }
+  function fetchViews(file) {
+    if (vCount[file] !== undefined) return;
+    sbFetch("/rest/v1/wird_views?clip=eq." + encodeURIComponent(file) + "&select=viewer", { method: "HEAD", headers: { Prefer: "count=exact" } })
+      .then(function (r) {
+        var cr = r.headers.get("content-range") || "";
+        var n = parseInt(cr.split("/")[1], 10);
+        vCount[file] = isNaN(n) ? 0 : n;
+        if (list && list[idx] && list[idx].file === file) paintCaption();
+      }).catch(function () { vCount[file] = 0; });
+  }
+  var viewTimer = null;
+  function recordView(v) {
+    if (!v || !v.file || vSeen[v.file]) return;
+    if (viewTimer) clearTimeout(viewTimer);
+    viewTimer = setTimeout(function () {
+      if (!list || !list[idx] || list[idx].file !== v.file) return;
+      vSeen[v.file] = 1;
+      sbFetch("/rest/v1/wird_views", { method: "POST", body: JSON.stringify({ clip: v.file, viewer: viewerId() }) })
+        .then(function (r) {
+          if (r.ok || r.status === 409) { if (vCount[v.file] !== undefined) vCount[v.file]++; paintCaption(); }
+        }).catch(function () {});
+    }, 900);
+  }
+  function setTag(t) {
+    tagFilter = tagFilter === t ? "" : t;
+    applyFilter();
+    if (tagFilter) flash("بنعرض " + tagFilter);
+  }
+
   var tab = "you", chip = "", allList = null;
   var CHIPS = [{ k: "", t: "الكل" }, { k: "dua", t: "أدعية" }, { k: "ayah", t: "آيات" }, { k: "dhikr", t: "أذكار" }, { k: "salawat", t: "صلوات" }];
   function buildChips() {
@@ -777,6 +1050,10 @@
     var out = allList.filter(function (x) {
       if (tab === "fol" && !(x.user_id && following(x.user_id))) return false;
       if (chip && x.type !== chip) return false;
+      if (tagFilter) {
+        var hay = (x.title || "") + " " + (x.meta || "");
+        if (hay.indexOf(tagFilter) < 0) return false;
+      }
       return true;
     });
     list = out;
@@ -795,6 +1072,8 @@
     paintFav();
     paintCmtCount();
     paintAuthor();
+    paintCaption();
+    if (!paint.__boot) { paint.__boot = 1; loadBlocks(); checkNotifs(); showDraftRow(); }
   }
 
   function load(i) {
@@ -1254,9 +1533,12 @@
       if (!r.ok) throw new Error(String(r.status));
       list = null;
       return loadList().then(function () { render(); flash("اترفع — بقى أول الفيد"); });
+      return true;
     }).catch(function (e) {
       var code = String((e && e.message) || "");
-      flash(code === "401" || code === "403" ? "لازم تسجّل دخول الأول" : "الرفع فشل — جرّب تاني");
+      flash(code === "401" || code === "403" ? "لازم تسجّل دخول الأول" : "الرفع فشل — اتسيف مسودة");
+      draftSave(file, file.name).then(function () { showDraftRow(); });
+      return false;
     });
   }
 
