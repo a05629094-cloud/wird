@@ -21,7 +21,7 @@
       "box-shadow:0 10px 30px rgba(10,21,18,.18);margin-bottom:14px}" +
     ".ws-hero video{display:block;width:100%;aspect-ratio:9/16;max-height:58vh;object-fit:contain;background:#0a1512}" +
     ".ws-hero-badge{position:absolute;top:10px;inset-inline-start:10px;z-index:2;background:rgba(10,21,18,.72);" +
-      "color:#f4efe2;font-size:11.5px;padding:5px 10px;border-radius:999px;backdrop-filter:blur(6px)}" +
+      "color:#f4efe2;font-size:11.5px;padding:5px 10px;border-radius:999px}" +
     ".ws-hero-info{padding:12px 14px 14px;background:var(--surface,#fffdf7);border-top:1px solid var(--line,#e4ddcd)}" +
     ".ws-hero-t{font-family:'Noto Naskh Arabic',serif;font-size:19px;color:var(--ink,#152620);margin:0 0 4px;line-height:1.6}" +
     ".ws-hero-m{font-size:12px;color:var(--muted,#61756b)}" +

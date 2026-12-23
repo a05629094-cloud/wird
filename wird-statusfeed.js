@@ -164,19 +164,29 @@
     try { localStorage.setItem(LIKE_KEY, JSON.stringify(all)); } catch (e) {}
     paintLike();
     paintFav();
-    paintCmtCount();
   }
+  /* عدد التعليقات: مرة واحدة لكل فيديو، ومحفوظ في الذاكرة — مش طلب مع كل سحبة */
+  var cmCount = {}, cmReq = {}, cmTimer = null;
   function paintCmtCount() {
     var v = list && list[idx];
     var n = root.querySelector("#wsf-cmt-n");
     if (!n || !v) return;
+    var key = v.file;
+    if (cmCount[key] !== undefined) { n.textContent = cmCount[key] ? String(cmCount[key]) : ""; return; }
     n.textContent = "";
-    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id", { method: "HEAD", headers: { Prefer: "count=exact" } })
+    if (cmTimer) clearTimeout(cmTimer);
+    cmTimer = setTimeout(function () { fetchCmtCount(key); }, 350);
+  }
+  function fetchCmtCount(key) {
+    if (cmReq[key]) return;
+    cmReq[key] = true;
+    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(key) + "&select=id", { method: "HEAD", headers: { Prefer: "count=exact" } })
       .then(function (r) {
         var cr = r.headers.get("content-range") || "";
-        var total = cr.split("/")[1];
-        if (total && total !== "0") n.textContent = total;
-      }).catch(function () {});
+        var total = parseInt(cr.split("/")[1], 10);
+        cmCount[key] = isNaN(total) ? 0 : total;
+        if (list && list[idx] && list[idx].file === key) paintCmtCount();
+      }).catch(function () { cmCount[key] = 0; });
   }
 
   function paintLike() {
@@ -405,7 +415,9 @@
       })
       .then(function () {
         sheet.querySelector("#wsf-cm-in").value = "";
+        delete cmCount[v.file];
         loadComments(v, box);
+        paintCmtCount();
       })
       .catch(function () { flash("مش قادر أضيف التعليق"); });
   }
@@ -539,9 +551,12 @@
     host.insertBefore(btn, host.firstChild);
   }
 
+  var moTimer = null;
   if (window.MutationObserver) {
-    new MutationObserver(function () { try { addEntry(); } catch (e) {} })
-      .observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(function () {
+      if (moTimer) return;
+      moTimer = setTimeout(function () { moTimer = null; try { addEntry(); } catch (e) {} }, 250);
+    }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addEntry);
   else addEntry();
