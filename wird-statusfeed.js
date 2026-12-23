@@ -240,7 +240,7 @@
     } catch (e) {}
   }
   function favObj(v) {
-    return { t: "dua", id: favId(v), meta: { title: v.title || "حالة وِرد", text: v.text || "", chapter: v.meta || "", repeat: 1, src: v.meta || "" } };
+    return { t: "dua", id: favId(v), meta: { title: v.title || "حالة وِرد", text: v.text || "", chapter: v.meta || "", source: v.meta || "", repeat: 1, src: v.meta || "" } };
   }
   function isFav(v) {
     try {
