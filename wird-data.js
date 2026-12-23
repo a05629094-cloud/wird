@@ -815,3 +815,14 @@ const PRAYER_CITIES = [
   { id: "london", name: "لندن", lat: 51.5074, lon: -0.1278, tz: "Europe/London" },
 ];
 
+
+/* واجهة بسيطة لموديولات التطبيق الأخرى: إجمالي الأذكار لليوم */
+try {
+  window.WIRD_HISN = WIRD_HISN;
+  window.WIRD_CHAPTER_TOTAL = function (n) {
+    var chs = (WIRD_HISN && WIRD_HISN.chapters) || [];
+    var c = chs.filter(function (x) { return String(x.n) === String(n); })[0] || chs[0];
+    if (!c || !c.items) return 0;
+    return c.items.reduce(function (a, it) { return a + (it.repeat && it.repeat > 0 ? it.repeat : 1); }, 0);
+  };
+} catch (e) {}

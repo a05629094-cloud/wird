@@ -1779,7 +1779,7 @@
     box.id = "wird-mushaf";
     box.style.cssText = "display:flex;align-items:center;gap:9px;margin:6px 2px 8px;user-select:none";
     box.innerHTML =
-      '<svg viewBox="0 0 72 44" width="58" height="36" aria-hidden="true" style="flex:0 0 auto;display:block;overflow:visible">' +
+      '<svg viewBox="0 0 72 44" width="86" height="54" aria-hidden="true" style="flex:0 0 auto;display:block;overflow:visible">' +
         '<path d="M6 36h60" stroke="currentColor" stroke-width="1.4" opacity=".35"/>' +
         '<g id="wird-mushaf-open" style="transition:opacity .45s ease">' +
           '<path id="wird-mushaf-read" d="M10 34h22v-2H10z" fill="currentColor" opacity=".8"/>' +
@@ -1876,7 +1876,7 @@
           dots.appendChild(c);
         });
       }
-      var now = new Date();
+      var now = window.__wirdSkyNow ? new Date(window.__wirdSkyNow) : new Date();
       var mins = now.getHours() * 60 + now.getMinutes();
       function toMin(t) { return t.h * 60 + t.m; }
       var fajr = toMin(ts[0]), isha = toMin(ts[ts.length - 1]);
@@ -1921,12 +1921,7 @@
     try { done = (st && st.stats && st.stats[today] && st.stats[today].dhikr) || 0; } catch (e) { done = 0; }
     var ch = (st && st.adhkarCh) || 1;
     var total = 0;
-    try {
-      var hisn = window.WIRD_HISN;
-      var chapters = hisn && hisn.chapters ? hisn.chapters : [];
-      var c = chapters.filter(function (x) { return String(x.n) === String(ch); })[0] || chapters[0];
-      if (c && c.items) c.items.forEach(function (it) { total += (it.repeat && it.repeat > 0 ? it.repeat : 1); });
-    } catch (e) {}
+    try { if (window.WIRD_CHAPTER_TOTAL) total = window.WIRD_CHAPTER_TOTAL(ch) || 0; } catch (e) { total = 0; }
     if (!total) total = 100;
     return { done: Math.min(done, total), total: total, raw: done };
   }
@@ -1938,61 +1933,79 @@
     box.id = "wird-lantern";
     box.setAttribute("role", "button");
     box.setAttribute("tabindex", "0");
-    box.setAttribute("aria-label", "فانوس الورد — اضغط تعرف تقدّمك");
-    box.style.cssText = "display:flex;align-items:center;gap:10px;justify-content:flex-start;margin:6px 2px 10px;cursor:pointer;user-select:none";
+    box.style.cssText = "display:flex;align-items:center;gap:16px;margin:8px 2px 14px;padding:14px 16px;border-radius:20px;background:var(--surface,#fffdf7);border:1px solid var(--line,#e4ddcd);cursor:pointer;user-select:none;box-shadow:var(--shadow,0 10px 24px rgba(15,45,35,.08))";
     box.innerHTML =
-      '<div style="position:relative;width:46px;height:66px;flex:0 0 auto">' +
-        '<svg viewBox="0 0 64 96" width="46" height="66" aria-hidden="true" style="display:block;overflow:visible">' +
-          '<defs><radialGradient id="wirdGlow" cx="50%" cy="52%" r="50%">' +
-            '<stop offset="0%" stop-color="#ffd27a" stop-opacity=".95"/>' +
-            '<stop offset="60%" stop-color="#f2a33c" stop-opacity=".55"/>' +
-            '<stop offset="100%" stop-color="#f2a33c" stop-opacity="0"/>' +
-          '</radialGradient></defs>' +
-          '<circle id="wird-lantern-halo" cx="32" cy="50" r="30" fill="url(#wirdGlow)" style="opacity:0;transition:opacity .5s ease"/>' +
-          '<path d="M24 10h16l-2 6H26z" fill="currentColor" opacity=".85"/>' +
-          '<path d="M32 4v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-          '<path d="M22 16h20l-3 6H25z" fill="currentColor" opacity=".7"/>' +
-          '<path d="M20 24h24l4 44H16z" fill="currentColor" opacity=".14" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
-          '<path id="wird-lantern-glass" d="M24 30h16l2.6 32H21.4z" fill="#f6b352" style="opacity:0;transition:opacity .5s ease"/>' +
-          '<path d="M32 24v52" stroke="currentColor" stroke-width="1" opacity=".35"/>' +
-          '<path d="M16 68h32l2 8H14z" fill="currentColor" opacity=".7"/>' +
-          '<path id="wird-lantern-flame" d="M32 40c3.6 4.4 5.4 7.6 5.4 10.6 0 3.4-2.4 6-5.4 6s-5.4-2.6-5.4-6c0-3 1.8-6.2 5.4-10.6z" fill="#ffcf6b" style="opacity:0;transform-origin:32px 52px;transition:opacity .5s ease,transform .5s ease"/>' +
-        '</svg>' +
-      '</div>' +
-      '<div style="min-width:0">' +
-        '<b id="wird-lantern-title" style="display:block;font-size:13px;font-weight:700">فانوس الورد</b>' +
-        '<span id="wird-lantern-sub" style="display:block;font-size:11.5px;opacity:.7;margin-top:2px"></span>' +
+      '<svg viewBox="0 0 96 140" width="104" height="150" aria-hidden="true" style="flex:0 0 auto;display:block;overflow:visible">' +
+        '<defs>' +
+          '<radialGradient id="wlGlow" cx="50%" cy="52%" r="50%">' +
+            '<stop offset="0%" stop-color="#ffd98a" stop-opacity=".95"/>' +
+            '<stop offset="55%" stop-color="#f3a63c" stop-opacity=".5"/>' +
+            '<stop offset="100%" stop-color="#f3a63c" stop-opacity="0"/>' +
+          '</radialGradient>' +
+          '<linearGradient id="wlGlass" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="#ffe0a3"/><stop offset="100%" stop-color="#f09a2e"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<circle id="wl-halo" cx="48" cy="74" r="46" fill="url(#wlGlow)" style="opacity:0;transition:opacity .6s ease"/>' +
+        '<path d="M48 6c-9 0-15 7-15 15h6c0-5 4-9 9-9s9 4 9 9h6c0-8-6-15-15-15z" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".8"/>' +
+        '<path d="M30 21h36l-4 9H34z" fill="currentColor" opacity=".85"/>' +
+        '<path d="M26 30h44l-3 6H29z" fill="currentColor" opacity=".65"/>' +
+        '<path d="M22 36h52l7 62H15z" fill="currentColor" opacity=".12" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<path id="wl-glass" d="M28 44h40l5 46H23z" fill="url(#wlGlass)" style="opacity:0;transition:opacity .6s ease"/>' +
+        '<path d="M38 44v46M58 44v46" stroke="currentColor" stroke-width="1.6" opacity=".45"/>' +
+        '<path d="M48 36v56" stroke="currentColor" stroke-width="1.2" opacity=".25"/>' +
+        '<path id="wl-flame" d="M48 62c5.4 7 8.2 12 8.2 16.6 0 5.2-3.7 9.4-8.2 9.4s-8.2-4.2-8.2-9.4c0-4.6 2.8-9.6 8.2-16.6z" fill="#ffcf6b" style="opacity:0;transform-origin:48px 80px;transition:opacity .6s ease,transform .6s ease"/>' +
+        '<path d="M15 98h66l4 12H11z" fill="currentColor" opacity=".75"/>' +
+        '<path d="M24 110h48l3 8H21z" fill="currentColor" opacity=".5"/>' +
+      '</svg>' +
+      '<div style="min-width:0;flex:1">' +
+        '<b style="display:block;font-size:14px;font-weight:800">فانوس الورد</b>' +
+        '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
+          '<span id="wl-num" style="font-size:30px;font-weight:800;line-height:1">0</span>' +
+          '<span id="wl-tot" style="font-size:14px;opacity:.6">/ 0</span>' +
+        '</div>' +
+        '<div id="wl-sub" style="font-size:12.5px;opacity:.7;margin-top:6px;line-height:1.7"></div>' +
+        '<div style="height:6px;border-radius:99px;background:var(--soft,#eee7d6);margin-top:10px;overflow:hidden">' +
+          '<i id="wl-bar" style="display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f0a63c,#ffd98a);transition:width .5s ease"></i>' +
+        '</div>' +
       '</div>';
     host.insertBefore(box, host.firstChild);
     function paint() {
       var p = lanternPlan();
       var frac = p.total ? Math.min(1, p.done / p.total) : 0;
-      var glass = box.querySelector("#wird-lantern-glass");
-      var flame = box.querySelector("#wird-lantern-flame");
-      var halo = box.querySelector("#wird-lantern-halo");
-      var sub = box.querySelector("#wird-lantern-sub");
-      if (glass) glass.style.opacity = String(Math.round(frac * 100) / 100 * 0.92);
+      var full = frac >= 0.999;
+      var glass = box.querySelector("#wl-glass");
+      var flame = box.querySelector("#wl-flame");
+      var halo = box.querySelector("#wl-halo");
+      var num = box.querySelector("#wl-num");
+      var tot = box.querySelector("#wl-tot");
+      var sub = box.querySelector("#wl-sub");
+      var bar = box.querySelector("#wl-bar");
+      if (glass) glass.style.opacity = String(0.06 + frac * 0.94);
       if (flame) {
-        flame.style.opacity = frac > 0 ? String(0.35 + frac * 0.65) : "0";
-        flame.style.transform = frac >= 1 ? "scale(1.06)" : "scale(1)";
+        flame.style.opacity = frac > 0 ? String(0.3 + frac * 0.7) : "0";
+        flame.style.transform = full ? "scale(1.12)" : "scale(" + (0.7 + frac * 0.3).toFixed(2) + ")";
       }
-      if (halo) halo.style.opacity = String(frac * 0.75);
+      if (halo) halo.style.opacity = String(frac * 0.9);
+      if (num) num.textContent = String(p.done);
+      if (tot) tot.textContent = "/ " + p.total;
+      if (bar) bar.style.width = Math.round(frac * 100) + "%";
       if (sub) {
-        if (!p.raw) sub.textContent = "لسه مفيش ورد النهارده — ابدأ بذكر واحد";
-        else if (p.done >= p.total) sub.textContent = "ورد النهارده كامل — نورت الفانوس";
-        else sub.textContent = "خلصت " + p.done + " من " + p.total + " — فاضل " + (p.total - p.done);
+        if (!p.raw) sub.textContent = "لسه مفيش ورد النهارده — الفانوس مطفي";
+        else if (full) sub.textContent = "ورد النهارده كامل — الفانوس نوّر";
+        else sub.textContent = "فاضل " + (p.total - p.done) + " ذكر";
       }
-      box.setAttribute("aria-label", sub ? sub.textContent : "فانوس الورد");
       box.dataset.frac = String(frac);
     }
     paint();
     box.addEventListener("click", function () {
       var p = lanternPlan();
-      flash(!p.raw ? "لسه مفيش ورد النهارده" : (p.done >= p.total ? "ورد النهارده كامل" : "خلصت " + p.done + " من " + p.total + " — فاضل " + (p.total - p.done)));
+      flash(!p.raw ? "لسه مفيش ورد النهارده" : (p.done >= p.total ? "ورد النهارده كامل" : "خلصت " + p.done + " من " + p.total));
     });
     setInterval(paint, 3000);
     window.addEventListener("storage", paint);
   }
+
   setInterval(mountLantern, 2000);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountLantern);
   else mountLantern();
