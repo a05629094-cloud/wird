@@ -683,15 +683,25 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addEntry);
   else addEntry();
-  /* اسم المستخدم: لو داخل بحساب ولسه على الاسم التلقائي نسأله مرة */
-  setTimeout(function () {
-    try {
-      loadProfile().then(function (p) {
-        if (authToken() && isAutoName(p)) askUsername();
+  /* شاشة التجهيز: تظهر بعد الدخول بس، ولو مفيش اسم حقيقي */
+  var setupChecked = false;
+  function maybeSetup() {
+    if (setupChecked || !authToken() || document.getElementById("wsf-setup")) return;
+    var sess = authToken();
+    if (!sess || !sess.id) return;
+    sbFetch("/rest/v1/wird_profiles?id=eq." + sess.id + "&select=username,avatar_url")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!rows) return;
+        var p = rows[0] || null;
+        myProfile = p;
+        if (isAutoName(p)) askUsername();
+        else setupChecked = true;
         try { addMoreLinks(); } catch (e) {}
-      });
-    } catch (e) {}
-  }, 1500);
+      }).catch(function () {});
+  }
+  setTimeout(maybeSetup, 1200);
+  setInterval(maybeSetup, 5000);
 
 
   /* ---------- اسم المستخدم ---------- */
@@ -707,65 +717,70 @@
   }
   function isAutoName(p) { return !p || !p.username || /^wird_[0-9a-f]{8}$/i.test(p.username); }
   function cleanName(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
-  function nameOk(n) {
-    if (!n || n.length < 2 || n.length > 24) return false;
-    if (!/^[A-Za-z0-9\u0600-\u06FF ._'-]+$/.test(n)) return false;
-    if (!/[A-Za-z0-9\u0600-\u06FF]/.test(n)) return false;
-    return true;
-  }
+  function nameOk(n) { return !!n && n.length >= 1 && n.length <= 30; }
   function askUsername() {
-    if (document.getElementById("wsf-un")) return;
-    var sheet = document.createElement("div");
-    sheet.id = "wsf-un";
-    sheet.style.cssText = "position:fixed;inset:0;z-index:10003;background:rgba(4,10,8,.55);display:flex;align-items:center;justify-content:center;padding:18px";
-    sheet.innerHTML =
-      '<div style="width:100%;max-width:340px;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px;padding:18px">' +
-      '<div id="wsf-un-av" style="display:flex;justify-content:center;margin-bottom:10px;cursor:pointer" title="غيّر صورتك"></div>' +
-      '<b style="display:block;font-size:16px;margin-bottom:6px">اسمك وصورتك</b>' +
-      '<p style="margin:0 0 12px;font-size:12.5px;opacity:.75;line-height:1.8">ده اللي هيظهر على تعليقاتك وحالاتك. حروف عربي أو إنجليزي أو أرقام، وتقدر تستخدم مسافة و . _ - ’ — من ٢ لـ٢٤ حرف.</p>' +
-      '<input id="wsf-un-in" type="text" maxlength="24" placeholder="اكتب اسمك" dir="auto" style="width:100%;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;background:var(--bg,#faf7f0);color:inherit">' +
-      '<div id="wsf-un-err" style="font-size:11.5px;color:#b3261e;padding:6px 2px 0;min-height:14px"></div>' +
-      '<button id="wsf-un-save" type="button" style="width:100%;margin-top:6px;border:0;border-radius:12px;padding:12px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">حفظ الاسم</button>' +
-      '</div>';
-    document.body.appendChild(sheet);
-    var inp = sheet.querySelector("#wsf-un-in");
-    var err = sheet.querySelector("#wsf-un-err");
+    if (document.getElementById("wsf-setup")) return;
+    var editing = !!(myProfile && myProfile.username && !isAutoName(myProfile));
+    var page = document.createElement("div");
+    page.id = "wsf-setup";
+    page.style.cssText = "position:fixed;inset:0;z-index:10005;background:var(--bg,#faf7f0);color:var(--text,#1d2a24);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px;box-sizing:border-box;overflow:auto;direction:rtl;text-align:center";
+    page.innerHTML =
+      (editing ? '<button id="wsf-set-x" type="button" aria-label="إغلاق" style="position:absolute;top:16px;left:16px;border:0;background:transparent;color:inherit;font-size:22px;cursor:pointer;opacity:.55">\u2715</button>' : '') +
+      '<div id="wsf-set-av" style="cursor:pointer;margin-bottom:14px"></div>' +
+      '<b style="font-size:21px;margin-bottom:8px">' + (editing ? "اسمك وصورتك" : "أهلاً بيك في وِرد") + '</b>' +
+      '<p style="margin:0 0 18px;font-size:13px;opacity:.72;line-height:1.9;max-width:330px">' +
+        (editing ? "ده اللي بيظهر على تعليقاتك وحالاتك." : "اسمك وصورتك هما اللي هيظهروا على تعليقاتك وحالاتك — تقدر تغيّرهم في أي وقت.") + '</p>' +
+      '<input id="wsf-set-in" type="text" maxlength="30" placeholder="اكتب اسمك" dir="auto" style="width:100%;max-width:340px;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:14px;padding:13px 14px;font:inherit;font-size:15px;background:var(--surface,#fffdf7);color:inherit;text-align:center">' +
+      '<div id="wsf-set-err" style="font-size:12px;color:#b3261e;padding:8px 2px 0;min-height:16px"></div>' +
+      '<button id="wsf-set-save" type="button" style="width:100%;max-width:340px;margin-top:8px;border:0;border-radius:14px;padding:14px;background:var(--accent,#0e6a5b);color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer">' + (editing ? "حفظ" : "يلا بينا") + '</button>' +
+      (editing ? '<button id="wsf-set-later" type="button" style="margin-top:12px;border:0;background:transparent;color:inherit;opacity:.6;font:inherit;font-size:13px;cursor:pointer">إلغاء</button>' : '');
+    document.body.appendChild(page);
+    var inp = page.querySelector("#wsf-set-in");
+    var err = page.querySelector("#wsf-set-err");
     function paintAv() {
-      var box = sheet.querySelector("#wsf-un-av");
+      var box = page.querySelector("#wsf-set-av");
       if (!box) return;
       box.innerHTML = "";
-      var av = avatarEl(myProfile || { username: inp.value || "?" }, 84);
+      var av = avatarEl(myProfile || { username: cleanName(inp.value) || "?" }, 104);
       av.style.border = "2px solid var(--line,#e4ddcd)";
       box.appendChild(av);
       var hint = document.createElement("div");
-      hint.style.cssText = "font-size:11px;opacity:.7;align-self:center;margin-inline-start:8px";
-      hint.textContent = "دوس الصورة تغيّرها";
+      hint.style.cssText = "font-size:11.5px;opacity:.6;margin-top:6px";
+      hint.textContent = "دوس على الصورة تغيّرها (اختياري)";
       box.appendChild(hint);
     }
     paintAv();
-    sheet.querySelector("#wsf-un-av").addEventListener("click", pickAvatar);
-    loadProfile().then(function (p) {
-      /* لو عنده اسم حقيقي، بنملأ الخانة بيه عشان يعدّل مش يكتب من الأول — مفيش أي اسم من الإيميل */
-      if (p && p.username && !isAutoName(p) && !inp.value) inp.value = p.username;
-      try { inp.focus(); } catch (e) {}
-    });
-    sheet.querySelector("#wsf-un-save").addEventListener("click", function () {
+    page.querySelector("#wsf-set-av").addEventListener("click", pickAvatar);
+    var repaint = setInterval(function () { if (!document.getElementById("wsf-setup")) { clearInterval(repaint); return; } paintAv(); }, 900);
+    if (myProfile && myProfile.username && !isAutoName(myProfile)) inp.value = myProfile.username;
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+    if (editing) {
+      var x = page.querySelector("#wsf-set-x"), later = page.querySelector("#wsf-set-later");
+      function closeIt() { clearInterval(repaint); page.remove(); }
+      if (x) x.addEventListener("click", closeIt);
+      if (later) later.addEventListener("click", closeIt);
+    }
+    page.querySelector("#wsf-set-save").addEventListener("click", function () {
       var name = cleanName(inp.value);
-      if (!nameOk(name)) { err.textContent = "الاسم لازم يكون من ٢ لـ٢٤ حرف — حروف عربي أو إنجليزي أو أرقام، ومسافة و . _ - ’ مسموحين"; return; }
+      if (!nameOk(name)) { err.textContent = name ? "الاسم طويل أوي — ٣٠ حرف كفاية" : "اكتب اسمك الأول"; return; }
       err.textContent = "";
       var sess = authToken();
       if (!sess || !sess.id) { err.textContent = "سجّل دخولك الأول"; return; }
+      var btn = page.querySelector("#wsf-set-save");
+      btn.disabled = true; btn.style.opacity = ".7";
       sbFetch("/rest/v1/wird_profiles?id=eq." + sess.id, {
         method: "PATCH", headers: { Prefer: "return=representation" },
         body: JSON.stringify({ username: name })
       }).then(function (r) {
-        if (r.status === 409) { err.textContent = "الاسم ده مستخدم، جرّب غيره"; return; }
-        if (r.status === 400) { err.textContent = "الاسم مش مقبول — اتأكد إنه من ٢ لـ٢٤ حرف ومن غير رموز غريبة"; return; }
-        if (!r.ok) { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; return; }
-        myProfile = { username: name };
-        sheet.remove();
+        if (r.status === 409) { err.textContent = "الاسم ده مستخدم، جرّب غيره"; btn.disabled = false; btn.style.opacity = "1"; return; }
+        if (!r.ok) { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; btn.disabled = false; btn.style.opacity = "1"; return; }
+        myProfile = { username: name, avatar_url: (myProfile && myProfile.avatar_url) || null };
+        setupChecked = true;
+        clearInterval(repaint);
+        page.remove();
         flash("اسمك بقى " + name);
-      }).catch(function () { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; });
+        try { addMoreLinks(); } catch (e) {}
+      }).catch(function () { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; btn.disabled = false; btn.style.opacity = "1"; });
     });
   }
 

@@ -33,6 +33,46 @@
   function token() { var s = session(); return s && s.access_token ? s.access_token : null; }
   function userEmail() { var s = session(); return s && s.email ? s.email : ""; }
 
+  /* --- الجلسة تفضل شغالة: تجديد التوكن قبل ما يخلص --- */
+  function jwtExp(t) {
+    try {
+      var p = String(t || "").split(".")[1];
+      if (!p) return 0;
+      p = p.replace(/-/g, "+").replace(/_/g, "/");
+      var o = JSON.parse(atob(p + "===".slice((p.length + 3) % 4)));
+      return (o && o.exp) ? o.exp * 1000 : 0;
+    } catch (e) { return 0; }
+  }
+  var refreshing = null;
+  function refresh(force) {
+    var s = session();
+    if (!s || !s.refresh_token) return Promise.resolve(false);
+    var exp = jwtExp(s.access_token);
+    if (!force && exp && exp - Date.now() > 300000) return Promise.resolve(true);
+    if (refreshing) return refreshing;
+    refreshing = fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var d = null;
+        try { d = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok || !d || !d.access_token) return false;
+        var cur = session() || s;
+        saveSession({
+          access_token: d.access_token,
+          refresh_token: d.refresh_token || s.refresh_token,
+          email: (d.user && d.user.email) || cur.email || "",
+          id: (d.user && d.user.id) || cur.id || ""
+        });
+        try { paintUserState(); } catch (e) {}
+        return true;
+      });
+    }).catch(function () { return false; }).then(function (ok) { refreshing = null; return ok; });
+    return refreshing;
+  }
+
   function sb(path, opts) {
     opts = opts || {};
     var h = { apikey: SB_KEY, "Content-Type": "application/json" };
@@ -40,6 +80,17 @@
     var o = { method: opts.method || "GET", headers: h };
     if (opts.body) o.body = JSON.stringify(opts.body);
     return fetch(SB_URL + path, o).then(function (r) {
+      if (r.status === 401 && !opts.__retried && session() && session().refresh_token) {
+        return refresh(true).then(function (ok) {
+          if (!ok) return r;
+          var h2 = { apikey: SB_KEY, "Content-Type": "application/json", Authorization: "Bearer " + token() };
+          var o2 = { method: o.method, headers: h2 };
+          if (o.body) o2.body = o.body;
+          return fetch(SB_URL + path, o2);
+        });
+      }
+      return r;
+    }).then(function (r) {
       return r.text().then(function (t) {
         var d = null;
         try { d = t ? JSON.parse(t) : null; } catch (e) {}
@@ -86,7 +137,9 @@
       if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1));
     });
     if (!q.access_token) return false;
-    saveSession({ access_token: q.access_token, refresh_token: q.refresh_token, email: "", id: "" });
+    var prev = session() || {};
+    saveSession({ access_token: q.access_token, refresh_token: q.refresh_token || prev.refresh_token || "",
+      email: prev.email || "", id: prev.id || "" });
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     return true;
   }
@@ -130,6 +183,7 @@
   }
   function autoPush() {
     if (!token()) return;
+    refresh().catch(function () {});
     var body = JSON.stringify(pick(localState()));
     if (body === autoPush.last) return;
     autoPush.last = body;
@@ -376,7 +430,8 @@
   }
 
   window.WirdAuth = { open: open, close: hide, light: light, signOut: signOut,
-    signedIn: function () { return !!token(); }, email: userEmail };
+    signedIn: function () { return !!token(); }, email: userEmail,
+    refresh: refresh, session: session, exp: function () { return jwtExp(token()); } };
 
   function mountButton() {
     var actions = document.querySelector(".wird-top-actions");
@@ -392,11 +447,21 @@
     b.addEventListener("click", open);
     actions.insertBefore(b, actions.firstChild);
   }
-  if (takeHashSession()) {
-    setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 300);
-  } else if (token()) {
-    setTimeout(function () { pull().then(function () { paintUserState(); }).catch(function () {}); }, 600);
+  function bootSync() {
+    return refresh().then(function () {
+      if (!token()) return null;
+      return pull();
+    }).then(function () { try { paintUserState(); } catch (e) {} }).catch(function () {});
   }
+  if (takeHashSession()) {
+    setTimeout(bootSync, 300);
+  } else if (token()) {
+    setTimeout(bootSync, 600);
+  }
+  /* رجوع التطبيق من الخلفية أو رجوع النت: نجدّد ونزامن من غير ما نطلّعه بره */
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) bootSync(); });
+  window.addEventListener("online", bootSync);
+  window.addEventListener("pageshow", function (e) { if (e && e.persisted) bootSync(); });
   /* لينك سياسة الخصوصية جوّه شاشة «حول التطبيق» */
   function patchInfoSheet() {
     var body = document.getElementById("sheet-body");
