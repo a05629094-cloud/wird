@@ -316,6 +316,30 @@
   var MAX_BYTES = 40 * 1024 * 1024;
   var MAX_SECS = 60;
   function pubUrl(p) { return SB + "/storage/v1/object/public/" + BUCKET + "/" + p; }
+  var avatarStamp = 0;
+  function avatarUrl(p) {
+    if (!p || !p.avatar_url) return "";
+    var u = p.avatar_url.indexOf("http") === 0 ? p.avatar_url : pubUrl(p.avatar_url);
+    return avatarStamp ? u + (u.indexOf("?") >= 0 ? "&" : "?") + "v=" + avatarStamp : u;
+  }
+  function avatarEl(p, size) {
+    var sz = size || 28;
+    var box = document.createElement("span");
+    box.style.cssText = "flex:0 0 auto;width:" + sz + "px;height:" + sz + "px;border-radius:50%;overflow:hidden;" +
+      "display:inline-flex;align-items:center;justify-content:center;background:#0e6a5b;color:#fff;" +
+      "font-size:" + Math.round(sz * 0.44) + "px;font-weight:700;line-height:1;user-select:none";
+    var name = (p && p.username) || "?";
+    function letter() { box.textContent = String(name).charAt(0).toUpperCase() || "?"; }
+    var u = avatarUrl(p);
+    if (u) {
+      var img = document.createElement("img");
+      img.src = u; img.alt = "";
+      img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
+      img.addEventListener("error", function () { box.innerHTML = ""; letter(); });
+      box.appendChild(img);
+    } else letter();
+    return box;
+  }
   function srcOf(v) { return (v && v.url) ? v.url : ("status/" + (v ? v.file : "")); }
   function posterOf(v) { if (!v) return ""; return v.posterUrl || (v.poster ? ("status/" + v.poster) : ""); }
   function isAdmin() { var s = authToken(); return !!(s && s.email && s.email.toLowerCase() === ADMIN_EMAIL); }
@@ -447,7 +471,7 @@
 
   function loadComments(v, box) {
     box.textContent = "بنجيب التعليقات…";
-    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,created_at,wird_profiles(username)&order=created_at.asc")
+    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,created_at,wird_profiles(username,avatar_url)&order=created_at.asc")
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (rows) {
         if (!rows.length) { box.innerHTML = '<p style="opacity:.7">مفيش تعليقات لسه. كن أول واحد.</p>'; return; }
@@ -461,6 +485,7 @@
   function commentRow(c, box, v) {
     var row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee)";
+    row.appendChild(avatarEl(c.wird_profiles, 26));
     var who = document.createElement("b");
     who.style.cssText = "flex:0 0 auto;font-size:12.5px;color:var(--accent,#0e6a5b)";
     who.textContent = ((c.wird_profiles && c.wird_profiles.username) || c.author || "مستخدم") + ":";
@@ -653,7 +678,7 @@
   if (window.MutationObserver) {
     new MutationObserver(function () {
       if (moTimer) return;
-      moTimer = setTimeout(function () { moTimer = null; try { addEntry(); } catch (e) {} try { addModLink(); } catch (e) {} }, 250);
+      moTimer = setTimeout(function () { moTimer = null; try { addEntry(); } catch (e) {} try { addMoreLinks(); } catch (e) {} }, 250);
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addEntry);
@@ -663,7 +688,7 @@
     try {
       loadProfile().then(function (p) {
         if (authToken() && isAutoName(p)) askUsername();
-        try { addModLink(); } catch (e) {}
+        try { addMoreLinks(); } catch (e) {}
       });
     } catch (e) {}
   }, 1500);
@@ -688,7 +713,8 @@
     sheet.style.cssText = "position:fixed;inset:0;z-index:10003;background:rgba(4,10,8,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     sheet.innerHTML =
       '<div style="width:100%;max-width:340px;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px;padding:18px">' +
-      '<b style="display:block;font-size:16px;margin-bottom:6px">اختار اسم المستخدم</b>' +
+      '<div id="wsf-un-av" style="display:flex;justify-content:center;margin-bottom:10px;cursor:pointer" title="غيّر صورتك"></div>' +
+      '<b style="display:block;font-size:16px;margin-bottom:6px">اسمك وصورتك</b>' +
       '<p style="margin:0 0 12px;font-size:12.5px;opacity:.75;line-height:1.8">ده اللي هيظهر على تعليقاتك وحالاتك. حروف إنجليزي وأرقام و_ من ٣ لـ٢٠.</p>' +
       '<input id="wsf-un-in" type="text" maxlength="20" placeholder="username" dir="ltr" style="width:100%;box-sizing:border-box;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;background:var(--bg,#faf7f0);color:inherit">' +
       '<div id="wsf-un-err" style="font-size:11.5px;color:#b3261e;padding:6px 2px 0;min-height:14px"></div>' +
@@ -697,6 +723,20 @@
     document.body.appendChild(sheet);
     var inp = sheet.querySelector("#wsf-un-in");
     var err = sheet.querySelector("#wsf-un-err");
+    function paintAv() {
+      var box = sheet.querySelector("#wsf-un-av");
+      if (!box) return;
+      box.innerHTML = "";
+      var av = avatarEl(myProfile || { username: inp.value || "?" }, 84);
+      av.style.border = "2px solid var(--line,#e4ddcd)";
+      box.appendChild(av);
+      var hint = document.createElement("div");
+      hint.style.cssText = "font-size:11px;opacity:.7;align-self:center;margin-inline-start:8px";
+      hint.textContent = "دوس الصورة تغيّرها";
+      box.appendChild(hint);
+    }
+    paintAv();
+    sheet.querySelector("#wsf-un-av").addEventListener("click", pickAvatar);
     inp.focus();
     sheet.querySelector("#wsf-un-save").addEventListener("click", function () {
       var name = (inp.value || "").trim();
@@ -715,6 +755,65 @@
         flash("اسمك بقى " + name);
       }).catch(function () { err.textContent = "مش قادر أحفظ الاسم — جرّب تاني"; });
     });
+  }
+
+  /* ---------- الصورة الشخصية ---------- */
+  function pickAvatar() {
+    if (!authToken()) { askSignIn(); return; }
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.appendChild(inp);
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      inp.remove();
+      if (f) compressAvatar(f);
+    });
+    inp.click();
+  }
+  function compressAvatar(file) {
+    var img = new Image();
+    var u = URL.createObjectURL(file);
+    img.onload = function () {
+      var side = 256;
+      var cv = document.createElement("canvas");
+      cv.width = side; cv.height = side;
+      var g = cv.getContext("2d");
+      var m = Math.min(img.width, img.height) || side;
+      g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, side, side);
+      URL.revokeObjectURL(u);
+      cv.toBlob(function (b) { if (b) uploadAvatar(b); }, "image/jpeg", 0.82);
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); flash("مش قادر أقرا الصورة دي"); };
+    img.src = u;
+  }
+  function uploadAvatar(blob) {
+    var sess = authToken();
+    if (!sess || !sess.id) { askSignIn(); return; }
+    var path = "avatars/" + sess.id + ".jpg";
+    flash("بنرفع الصورة…");
+    ensureSession().then(function () {
+      var tok = (authToken() || {}).access_token || SBK;
+      return fetch(SB + "/storage/v1/object/" + BUCKET + "/" + path, {
+        method: "POST",
+        headers: { apikey: SBK, Authorization: "Bearer " + tok, "Content-Type": "image/jpeg", "x-upsert": "true" },
+        body: blob
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return sbFetch("/rest/v1/wird_profiles?id=eq." + sess.id, {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ avatar_url: path })
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      avatarStamp = Date.now();
+      myProfile = Object.assign({}, myProfile || {}, { avatar_url: path });
+      flash("اتغيّرت صورتك");
+      var box = document.getElementById("wsf-un-av");
+      if (box) { box.innerHTML = ""; var av = avatarEl(myProfile, 84); av.style.border = "2px solid var(--line,#e4ddcd)"; box.appendChild(av); var h = document.createElement("div"); h.style.cssText = "font-size:11px;opacity:.7;align-self:center;margin-inline-start:8px"; h.textContent = "دوس الصورة تغيّرها"; box.appendChild(h); }
+    }).catch(function () { flash("رفع الصورة فشل — جرّب تاني"); });
   }
 
   /* ---------- رفع حالة ---------- */
@@ -833,10 +932,22 @@
       if (opened) { loadList().then(function () { render(); }); }
     }).catch(function () { btn.disabled = false; btn.textContent = "حذف"; flash("المسح فشل — جرّب تاني"); });
   }
-  function addModLink() {
-    if (!isAdmin()) return;
+  function addMoreLinks() {
     var favs = document.getElementById("m-favs");
-    if (!favs || document.getElementById("wsf-mod-link")) return;
+    if (!favs) return;
+    if (authToken() && !document.getElementById("wsf-me-link")) {
+      var sec0 = document.createElement("div");
+      sec0.className = "wird-more-sec";
+      sec0.id = "wsf-me-link";
+      sec0.innerHTML = '<div class="wird-more-h">حسابك</div>' +
+        '<div class="wird-chips"><button type="button" id="wsf-me-open">اسمك وصورتك</button></div>';
+      var p0 = favs.parentNode;
+      if (p0 && p0.parentNode) p0.parentNode.insertBefore(sec0, p0);
+      var b0 = sec0.querySelector("#wsf-me-open");
+      if (b0) b0.addEventListener("click", function () { askUsername(); });
+    }
+    if (!isAdmin()) return;
+    if (document.getElementById("wsf-mod-link")) return;
     var sec = document.createElement("div");
     sec.className = "wird-more-sec";
     sec.id = "wsf-mod-link";
