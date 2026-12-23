@@ -31,11 +31,9 @@
     "  background:linear-gradient(0deg,rgba(7,16,13,.88),rgba(7,16,13,0));pointer-events:none;}",
     ".wsf-cap b{display:block;font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.7;font-weight:600;}",
     ".wsf-cap span{display:block;font-size:12px;opacity:.72;margin-top:4px;}",
-    ".wsf-tasbih{position:absolute;inset-inline-start:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 244px);z-index:4;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,226,.35);background:rgba(7,16,13,.55);color:#f4efe2;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s ease;}",
-    ".wsf-tasbih.tap{transform:scale(1.14);background:rgba(14,106,91,.9);}",
     ".wsf-cap .wsf-tag{display:inline-block;pointer-events:auto;color:#8ee0c8;font-weight:700;margin-inline-end:6px;cursor:pointer;}",
     ".wsf-cap .wsf-meta{display:flex;align-items:center;gap:10px;margin-top:6px;pointer-events:auto;}",
-    "#wsf-explore{background:transparent;border:0;color:#f4efe2;font:inherit;font-size:13px;font-weight:700;opacity:.75;cursor:pointer;padding:4px 2px;white-space:nowrap;}",
+    "#wsf-explore{background:transparent;border:0;color:#f4efe2;opacity:.8;cursor:pointer;padding:4px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}",
     ".wsf-rail{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:3;",
     "  display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none;}",
     ".wsf-act{pointer-events:auto;width:46px;height:46px;border:0;background:transparent;padding:0;margin:0;",
@@ -93,7 +91,7 @@
           '<button type="button" class="wsf-tab on" id="wsf-tab-you">لك</button>' +
           '<button type="button" class="wsf-tab" id="wsf-tab-fol">متابَعين</button>' +
         '</div>' +
-        '<button type="button" id="wsf-explore">استكشف</button>' +
+        '<button type="button" id="wsf-explore" aria-label="استكشف"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>' +
 
 
       '</div>' +
@@ -126,6 +124,7 @@
     rail.querySelector("#wsf-cmt").addEventListener("click", openComments);
     rail.querySelector("#wsf-share").addEventListener("click", shareClip);
     rail.querySelector("#wsf-fav").addEventListener("click", toggleFav);
+
     rail.querySelector("#wsf-dl").addEventListener("click", downloadClip);
     rail.querySelector("#wsf-mute").addEventListener("click", toggleMute);
     root.querySelector("#wsf-close").addEventListener("click", close);
@@ -213,21 +212,6 @@
       });
       if (dataSaver()) { vid.preload = "none"; vid.dataset.saver = "1"; }
       s.appendChild(vid);
-      var tb = document.createElement("button");
-      tb.type = "button";
-      tb.className = "wsf-tasbih";
-      tb.setAttribute("aria-label", "عدّاد التسبيح");
-      tb.innerHTML = '<span>33</span>';
-      tb.addEventListener("click", function (e) {
-        e.stopPropagation();
-        var n = (parseInt(localStorage.getItem("wird.tasbih.v1") || "0", 10) || 0) + 1;
-        try { localStorage.setItem("wird.tasbih.v1", String(n)); } catch (er) {}
-        tb.querySelector("span").textContent = n;
-        tb.classList.add("tap");
-        setTimeout(function () { tb.classList.remove("tap"); }, 180);
-      });
-      try { tb.querySelector("span").textContent = localStorage.getItem("wird.tasbih.v1") || "33"; } catch (er) {}
-      s.appendChild(tb);
       var cap = document.createElement("div");
       cap.className = "wsf-cap";
       cap.innerHTML = '<b></b><span></span>';
@@ -1084,7 +1068,7 @@
     if (list && list.length > 6) {
       var strip = document.createElement("div");
       strip.id = "wsf-also";
-      strip.style.cssText = "position:absolute;inset-inline-start:0;inset-inline-end:62px;bottom:calc(env(safe-area-inset-bottom,0px) + 170px);z-index:4;display:flex;align-items:center;gap:6px;padding:0 12px;direction:rtl;pointer-events:auto;overflow:hidden";
+      strip.style.cssText = "position:absolute;inset-inline-start:0;inset-inline-end:66px;bottom:calc(env(safe-area-inset-bottom,0px) + 176px);z-index:4;display:flex;align-items:center;gap:6px;padding:0 12px;direction:rtl;pointer-events:auto;overflow:hidden";
       var lbl = document.createElement("span");
       lbl.textContent = "شافوا كمان";
       lbl.style.cssText = "flex:0 0 auto;color:#f4efe2;font-size:11px;opacity:.75;text-shadow:0 1px 3px #000";
