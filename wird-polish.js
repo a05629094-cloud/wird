@@ -140,10 +140,75 @@
     mergeStrips();
   }
 
+
+  /* زرار الرجوع في أندرويد: يقفل اللي مفتوح بدل ما يقفل التطبيق.
+     بنعمل مدخل تاريخ واحد لكل طبقة مفتوحة، ولما التطبيق يقفلها بنفسه بنشيله. */
+  var histOn = false;
+
+  function overlayKind() {
+    var w = document.getElementById("sheet-wrap");
+    if (w && !w.hidden) return "sheet";
+    if (document.getElementById("wt-sheet")) return "themes";
+    if (document.querySelector(".wsp")) return "player";
+    if (document.querySelector('[data-act="asma"]') && document.getElementById("sheet-wrap") && !document.getElementById("sheet-wrap").hidden) return "sheet";
+    return "";
+  }
+
+  function closeOverlay(kind) {
+    try {
+      if (kind === "sheet") {
+        var b = document.querySelector('#sheet-body [data-act="close-sheet"]') ||
+                document.querySelector('[data-act="close-sheet"]');
+        if (b) { b.click(); return true; }
+        var root = document.getElementById("root");
+        if (root) root.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return false;
+      }
+      if (kind === "themes") {
+        var t = document.querySelector('#wt-sheet button[aria-label="إغلاق"]');
+        if (t) { t.click(); return true; }
+        return false;
+      }
+      if (kind === "player") {
+        var p = [].slice.call(document.querySelectorAll(".wsp button")).filter(function (x) {
+          return x.getAttribute("aria-label") === "إغلاق" || (x.textContent || "").trim() === "✕";
+        })[0];
+        if (p) { p.click(); return true; }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function syncHistory() {
+    var kind = overlayKind();
+    if (kind && !histOn) {
+      histOn = true;
+      try { history.pushState({ wirdOverlay: kind }, ""); } catch (e) { histOn = false; }
+    } else if (!kind && histOn) {
+      histOn = false;
+      try {
+        if (history.state && history.state.wirdOverlay) history.back();
+      } catch (e) {}
+    }
+  }
+
+  function watchHistory() {
+    if (!window.history || !window.MutationObserver) return;
+    window.addEventListener("popstate", function () {
+      var kind = overlayKind();
+      if (!kind) { histOn = false; return; }
+      histOn = false;
+      closeOverlay(kind);
+    });
+    var ob = new MutationObserver(function () { syncHistory(); });
+    ob.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  }
+
   function boot() {
     inject();
     mergeStrips();
     watch();
+    watchHistory();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
