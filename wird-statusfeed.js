@@ -285,6 +285,15 @@
       return s && s.access_token ? s : null;
     } catch (e) { return null; }
   }
+  function sessOk() {
+    var s = authToken();
+    if (!s || !s.access_token) return false;
+    if (s.expires_at && (s.expires_at * 1000) < (Date.now() + 30000)) return false;
+    return true;
+  }
+  function askSignIn() {
+    try { if (window.WirdAuth && window.WirdAuth.open) window.WirdAuth.open(); } catch (e) {}
+  }
   function sbFetch(path, opts) {
     var sess = authToken();
     var tok = (sess && sess.access_token) ? sess.access_token : SBK;
@@ -329,12 +338,15 @@
     sheet.querySelector("#wsf-cm-x").addEventListener("click", function () { sheet.remove(); });
     var box = sheet.querySelector("#wsf-cm-list");
     var inp = sheet.querySelector("#wsf-cm-in");
-    if (!sess) {
-      box.innerHTML = '<p style="opacity:.75">سجّل دخولك الأول عشان تكتب تعليق.</p>';
+    var sendBtn = sheet.querySelector("#wsf-cm-send");
+    if (!sessOk()) {
+      /* اللي مش داخل بحساب مينفعش يكتب أصلاً — بنعرض له الدخول بدل الإرسال */
       inp.disabled = true;
-      sheet.querySelector("#wsf-cm-send").disabled = true;
+      inp.placeholder = "سجّل دخولك الأول عشان تكتب تعليق";
+      sendBtn.textContent = "دخول";
+      sendBtn.addEventListener("click", askSignIn);
     } else {
-      sheet.querySelector("#wsf-cm-send").addEventListener("click", function () {
+      sendBtn.addEventListener("click", function () {
         var txt = (inp.value || "").trim();
         if (!txt) return;
         sendComment(v, txt, box, sheet);
@@ -381,12 +393,16 @@
   }
 
   function sendComment(v, txt, box, sheet) {
-    var sess = authToken();
-    if (!sess || !sess.access_token) { flash("سجّل دخولك الأول"); return; }
-    var payload = { clip: v.file, body: txt, author: sess.email || "مستخدم" };
+    if (!sessOk()) { askSignIn(); return; }
+    /* الاسم بيتكتب من الجلسة على السيرفر — مش من المتصفح */
+    var payload = { clip: v.file, body: txt };
     sbFetch("/rest/v1/" + CM_TABLE, { method: "POST", headers: { Prefer: "return=representation" },
       body: JSON.stringify(payload) })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (r) {
+        if (r.status === 401 || r.status === 403) { askSignIn(); throw new Error("auth"); }
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
       .then(function () {
         sheet.querySelector("#wsf-cm-in").value = "";
         loadComments(v, box);
