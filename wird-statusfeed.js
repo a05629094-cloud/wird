@@ -16,8 +16,8 @@
     "#wsf-chips::-webkit-scrollbar{display:none;}",
     ".wsf-chip{flex:0 0 auto;border:1px solid rgba(244,239,226,.3);background:rgba(7,16,13,.45);color:#f4efe2;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;}",
     ".wsf-chip.on{background:#f4efe2;color:#0b1a15;border-color:#f4efe2;font-weight:700;}",
-    "#wsf-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 4px;",
-    "  background:linear-gradient(180deg,rgba(7,16,13,.92),rgba(7,16,13,0));position:relative;z-index:2;}",
+    "#wsf-top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 6px;",
+    "  background:transparent;border:0;position:relative;z-index:2;}",
     "#wsf-close{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(244,239,226,.25);",
     "  background:rgba(7,16,13,.55);color:#f4efe2;font-size:17px;cursor:pointer;}",
     "#wsf-t{flex:1;font-size:13px;font-weight:700;opacity:.9;}",
@@ -41,8 +41,8 @@
     ".wsf-act.fav.on{color:#e8c46a;}",
     ".wsf-avb{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;margin:0;background:#0e6a5b;color:#fff;font:700 15px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5);}",
     ".wsf-avb img{width:100%;height:100%;object-fit:cover;display:block;}",
-    ".wsf-folb{pointer-events:auto;width:22px;height:22px;margin-top:-16px;border-radius:50%;border:0;background:#ff2d55;color:#fff;font:700 15px/1 system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);}",
-    ".wsf-folb.on{background:#f4efe2;color:#0e6a5b;font-size:13px;}",
+    "#wsf-avwrap{position:relative;display:flex;align-items:center;justify-content:center;}",
+    ".wsf-folb{pointer-events:auto;position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:21px;height:21px;border-radius:50%;border:2px solid #fff;background:#ff2d55;color:#fff;font:700 13px/1 system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);}",
     ".wsf-un{pointer-events:none;font-size:11px;font-weight:700;color:#fff;max-width:78px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.7);margin-top:-10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
     ".wsf-cnt{pointer-events:none;font-size:11px;font-weight:700;color:#fff;opacity:.95;margin-top:-14px;",
     "  text-shadow:0 1px 3px rgba(0,0,0,.6);direction:ltr;min-height:12px;}",
@@ -88,9 +88,8 @@
           '<button type="button" class="wsf-tab on" id="wsf-tab-you">لك</button>' +
           '<button type="button" class="wsf-tab" id="wsf-tab-fol">متابَعين</button>' +
         '</div>' +
-        '<div id="wsf-chips"></div>' +
-        '<span id="wsf-n"></span>' +
-        '<button id="wsf-up" type="button" aria-label="ارفع حالة" style="flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(244,239,226,.25);background:rgba(7,16,13,.55);color:#f4efe2;font-size:20px;line-height:1;cursor:pointer">＋</button>' +
+
+
       '</div>' +
       '<div id="wsf-scroll" tabindex="0"></div>';
     document.body.appendChild(root);
@@ -100,8 +99,8 @@
     rail.innerHTML =
       '<button type="button" class="wsf-act" id="wsf-like" aria-label="إعجاب">' + ICON.heart + '</button>' +
       '<span class="wsf-cnt" id="wsf-like-n"></span>' +
-      '<button type="button" class="wsf-avb" id="wsf-av" aria-label="صاحب الحالة"></button>' +
-      '<button type="button" class="wsf-folb" id="wsf-fol" aria-label="متابعة">＋</button>' +
+      '<div id="wsf-avwrap"><button type="button" class="wsf-avb" id="wsf-av" aria-label="صاحب الحالة"></button>' +
+      '<button type="button" class="wsf-folb" id="wsf-fol" aria-label="متابعة">＋</button></div>' +
       '<span class="wsf-un" id="wsf-un"></span>' +
       '<button type="button" class="wsf-act" id="wsf-cmt" aria-label="تعليقات">' + ICON.comment + '</button>' +
       '<span class="wsf-cnt" id="wsf-cmt-n"></span>' +
@@ -129,9 +128,6 @@
       if (!authToken()) { if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(function () { setTab("fol"); }); return; } }
       setTab("fol");
     });
-    buildChips();
-    var upBtn = root.querySelector("#wsf-up");
-    if (upBtn) upBtn.addEventListener("click", pickVideo);
     scroller.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("keydown", onKey);
   }
@@ -654,8 +650,8 @@
     loadFollows().then(function () {
       if (!list || !list[idx] || authorOf(list[idx]).id !== a.id) return;
       var on = following(a.id);
-      fb.classList.toggle("on", on);
-      fb.textContent = on ? "✓" : "＋";
+      fb.style.display = on ? "none" : "flex";
+      fb.textContent = "＋";
     });
   }
   function toggleFollow(v, done) {
@@ -795,8 +791,6 @@
 
   function paint(i) {
     idx = Math.max(0, Math.min(slides.length - 1, i));
-    var n = root.querySelector("#wsf-n");
-    if (n) n.textContent = slides.length ? (idx + 1) + " / " + slides.length : "";
     paintLike();
     paintFav();
     paintCmtCount();
@@ -908,6 +902,7 @@
 
   /* الدخول: زرار واضح في أول صفحة «وِرد الحالة»، والصفحة نفسها تفضل زي ما هي */
   function addEntry() {
+    return; /* البانر اتشال — الفيد بقى له زر في الشريط السفلي */
     var host = document.getElementById("view-status");
     if (!host || document.getElementById("wsf-entry")) return;
     var btn = document.createElement("button");
@@ -1227,7 +1222,9 @@
     st.textContent =
       "@media (max-width:400px){.wird-nav .wird-nav-btn span{display:none}" +
       ".wird-nav .wird-nav-btn.is-on span{display:block;font-size:10px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis}" +
-      ".wird-nav .wird-nav-btn{padding:9px 2px}.wird-nav .wird-nav-btn svg{width:21px;height:21px}}";
+      ".wird-nav .wird-nav-btn{padding:9px 2px}.wird-nav .wird-nav-btn svg{width:21px;height:21px}" +
+      "#wa-me-nm{max-width:52px !important;font-size:11px !important}" +
+      ".wird-brand{white-space:nowrap}}";
     document.head.appendChild(st);
   })();
 
