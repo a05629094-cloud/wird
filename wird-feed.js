@@ -221,20 +221,26 @@
 
   /* باب الدخول: قسم في شيت «المزيد» */
   function addEntry() {
-    var sheets = [].slice.call(document.querySelectorAll(".wird-sheet, .wird-sheet-wrap"));
-    sheets.forEach(function (sh) {
-      if (sh.querySelector("#wf-entry")) return;
-      var txt = sh.textContent || "";
-      if (txt.indexOf("المزيد") < 0) return;
-      var sec = document.createElement("div");
-      sec.className = "wird-more-sec";
-      sec.innerHTML = '<div class="wird-more-h">فيد الحالات</div>' +
-        '<button id="wf-entry" type="button" style="width:100%;margin-top:6px;padding:12px;border-radius:14px;' +
-        'border:1px solid var(--line,#e4ddcd);background:var(--soft,#eef4f1);color:var(--accent,#0e6a5b);' +
-        'font:inherit;font-size:13.5px;font-weight:700;cursor:pointer">تصفّح الحالات فيد — دعاء واحد في الشاشة</button>';
-      sec.querySelector("#wf-entry").addEventListener("click", function () { open(0); });
-      sh.insertBefore(sec, sh.firstChild);
-    });
+    var all = [].slice.call(document.querySelectorAll(".wird-sheet"));
+    var inner = all.filter(function (x) { return (x.textContent || "").indexOf("المزيد") >= 0; })
+      .filter(function (x) { return !all.some(function (y) { return y !== x && x.contains(y); }); });
+    var entries = document.querySelectorAll("#wf-entry");
+    if (entries.length > 1) {
+      for (var d = 1; d < entries.length; d++) {
+        var sec = entries[d].closest(".wird-more-sec");
+        if (sec) sec.remove();
+      }
+    }
+    if (!inner.length || document.getElementById("wf-entry")) return;
+    var sh = inner[0];
+    var sec = document.createElement("div");
+    sec.className = "wird-more-sec";
+    sec.innerHTML = '<div class="wird-more-h">فيد الحالات</div>' +
+      '<button id="wf-entry" type="button" style="width:100%;margin-top:6px;padding:12px;border-radius:14px;' +
+      'border:1px solid var(--line,#e4ddcd);background:var(--soft,#eef4f1);color:var(--accent,#0e6a5b);' +
+      'font:inherit;font-size:13.5px;font-weight:700;cursor:pointer">تصفّح الحالات فيد — دعاء واحد في الشاشة</button>';
+    sec.querySelector("#wf-entry").addEventListener("click", function () { open(0); });
+    sh.insertBefore(sec, sh.firstChild);
   }
 
   if (window.MutationObserver) {
