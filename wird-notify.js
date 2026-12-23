@@ -230,7 +230,7 @@
         if (p === "ok" || p === "granted") return;
         paint();
         var card = document.getElementById("wn-card");
-        if (!card) return;
+        if (!card || card.querySelector(".wn-state")) return;
         var msg = document.createElement("div");
         msg.className = "wn-state";
         msg.textContent = p === "denied"
