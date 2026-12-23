@@ -1152,21 +1152,28 @@
     return "";
   }
   function drawMark(g, w, h, logo) {
-    var pad = Math.round(w * 0.045);
-    var size = Math.round(Math.min(w, h) * 0.11);
+    var pad = Math.round(w * 0.05);
+    var size = Math.round(Math.min(w, h) * 0.1);
+    var txt = "وِرد";
     g.save();
+    g.font = "700 " + Math.round(size * 0.72) + "px 'Noto Naskh Arabic', system-ui, sans-serif";
+    var tw = 0;
+    try { tw = g.measureText(txt).width; } catch (e) { tw = size; }
+    var gap = Math.round(size * 0.3);
+    var total = size + gap + tw;
+    var x0 = w - pad - total;
+    var y0 = h - pad - size;
     g.globalAlpha = 0.78;
     if (logo && logo.complete && logo.naturalWidth) {
-      g.drawImage(logo, pad, h - pad - size, size, size);
+      try { g.drawImage(logo, x0, y0, size, size); } catch (e) {}
     }
     g.globalAlpha = 0.72;
     g.fillStyle = "#ffffff";
-    g.font = "700 " + Math.round(size * 0.62) + "px 'Noto Naskh Arabic', system-ui, sans-serif";
-    g.textAlign = "right";
+    g.textAlign = "left";
     g.textBaseline = "middle";
     g.shadowColor = "rgba(0,0,0,.45)";
     g.shadowBlur = Math.round(size * 0.12);
-    g.fillText("وِرد", w - pad, h - pad - size / 2);
+    g.fillText(txt, x0 + size + gap, y0 + size / 2);
     g.restore();
   }
   function stampClip(file) {
