@@ -91,6 +91,8 @@
     "  .wq-launch>button{font-size:10.5px;padding:10px 3px;letter-spacing:-.2px;}",
     "  .wird-qbar .wird-qname{font-size:13px;}",
     "  .wird-main{padding:10px 12px calc(20px + env(safe-area-inset-bottom));}",
+    "  .wird-nav-btn{font-size:9.5px;letter-spacing:-.2px;padding:8px 0;gap:2px;}",
+    "  .wird-brand{font-size:15px;letter-spacing:0;}",
     "}",
     /* ---------- احترام تقليل الحركة ---------- */
     "@media (prefers-reduced-motion:reduce){",
