@@ -1215,6 +1215,30 @@
       if (opened) { loadList().then(function () { render(); }); }
     }).catch(function () { btn.disabled = false; btn.textContent = "حذف"; flash("المسح فشل — جرّب تاني"); });
   }
+  /* زر الرفع في نص الشريط السفلي */
+  function ensureFab() {
+    var nav = document.querySelector(".wird-nav");
+    if (!nav || nav.querySelector("#wsf-fab")) return;
+    var b = document.createElement("button");
+    b.id = "wsf-fab";
+    b.type = "button";
+    b.setAttribute("aria-label", "ارفع حالة");
+    b.textContent = "＋";
+    nav.appendChild(b);
+    b.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!gate("سجّل دخولك الأول عشان تعمل كده")) { afterSignIn(startUpload); return; }
+      startUpload();
+    });
+  }
+  function startUpload() {
+    try { if (window.WirdStatusFeed && window.WirdStatusFeed.open) window.WirdStatusFeed.open(); } catch (e) {}
+    setTimeout(function () { try { pickVideo(); } catch (e) {} }, 350);
+  }
+  setInterval(ensureFab, 1500);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ensureFab);
+  else ensureFab();
+
   (function navCss() {
     if (document.getElementById("wsf-navcss")) return;
     var st = document.createElement("style");
@@ -1223,6 +1247,10 @@
       "@media (max-width:400px){.wird-nav .wird-nav-btn span{display:none}" +
       ".wird-nav .wird-nav-btn.is-on span{display:block;font-size:10px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis}" +
       ".wird-nav .wird-nav-btn{padding:9px 2px}.wird-nav .wird-nav-btn svg{width:21px;height:21px}" +
+      "#wsf-fab{position:absolute;top:-26px;left:50%;transform:translateX(-50%);width:54px;height:54px;border-radius:50%;" +
+      "border:4px solid var(--bg,#faf7f0);background:var(--accent,#0e6a5b);color:#fff;font:400 26px/1 system-ui;display:flex;" +
+      "align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 20px rgba(15,45,35,.3);z-index:6;padding:0}" +
+      "#wsf-fab:active{transform:translateX(-50%) scale(.94)}" +
       "#wa-me-nm{max-width:52px !important;font-size:11px !important}" +
       ".wird-brand{white-space:nowrap}}";
     document.head.appendChild(st);
