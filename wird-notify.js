@@ -225,7 +225,21 @@
       else enable();
       return;
     }
-    if (t.hasAttribute("data-wn-test")) { test(); return; }
+    if (t.hasAttribute("data-wn-test")) {
+      test().then(function (p) {
+        if (p === "ok" || p === "granted") return;
+        paint();
+        var card = document.getElementById("wn-card");
+        if (!card) return;
+        var msg = document.createElement("div");
+        msg.className = "wn-state";
+        msg.textContent = p === "denied"
+          ? "الإشعارات مقفولة من إعدادات المتصفح. افتح إعدادات الموقع في كروم ← الإشعارات ← سماح."
+          : "المتصفح مش سامح بالإشعارات دلوقتي. جرّب تسمح بيها من إعدادات الموقع وجرّب تاني.";
+        card.appendChild(msg);
+      });
+      return;
+    }
     var k = t.getAttribute("data-wn-toggle");
     var cc = cfg();
     cc[k] = !cc[k];
