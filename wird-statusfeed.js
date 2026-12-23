@@ -239,8 +239,12 @@
       if (!ALL[id]) ALL[id] = { title: v.title || "حالة وِرد", text: v.text || "", chapter: v.meta || "", repeat: 1, src: v.meta || "" };
     } catch (e) {}
   }
+  function favObj(v) {
+    return { t: "dua", id: favId(v), meta: { title: v.title || "حالة وِرد", text: v.text || "", chapter: v.meta || "", repeat: 1, src: v.meta || "" } };
+  }
   function isFav(v) {
     try {
+      if (window.WIRD_FAV && window.WIRD_FAV.has) return !!window.WIRD_FAV.has(favObj(v));
       if (typeof state === "undefined" || !state || !state.favs) return false;
       var id = favId(v);
       return state.favs.some(function (f) { return f && f.id === id; });
@@ -250,15 +254,13 @@
     var v = list && list[idx];
     if (!v) return;
     try {
-      if (typeof state === "undefined" || !state) { flash("مش قادر أوصل للمفضلة"); return; }
-      if (!state.favs) state.favs = [];
-      var id = favId(v);
-      var at = -1;
-      for (var i = 0; i < state.favs.length; i++) if (state.favs[i] && state.favs[i].id === id) at = i;
-      if (at >= 0) { state.favs.splice(at, 1); flash("اتشال من المفضلة"); }
-      else { ensureInAll(v); state.favs.push({ t: "dua", id: id }); flash("اتحفظ في المفضلة"); }
-      if (typeof save === "function") save();
-      paintFav();
+      if (window.WIRD_FAV && window.WIRD_FAV.toggle) {
+        var on = !!window.WIRD_FAV.toggle(favObj(v));
+        flash(on ? "اتحفظ في المفضلة" : "اتشال من المفضلة");
+        paintFav();
+        return;
+      }
+      flash("المفضلة مش متاحة دلوقتي");
     } catch (e) { flash("مش قادر أحفظ"); }
   }
   function paintFav() {
