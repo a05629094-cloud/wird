@@ -287,12 +287,19 @@
   }
   function sbFetch(path, opts) {
     var sess = authToken();
-    var h = { apikey: SBK, "Content-Type": "application/json" };
-    if (sess && sess.access_token) h.Authorization = "Bearer " + sess.access_token;
-    var o = opts ? Object.assign({}, opts) : {};
-    if (o.headers) Object.assign(h, o.headers);
-    o.headers = h;
-    return fetch(SB + path, o);
+    var tok = (sess && sess.access_token) ? sess.access_token : SBK;
+    function build(t) {
+      var h = { apikey: SBK, "Content-Type": "application/json", Authorization: "Bearer " + t };
+      var o = opts ? Object.assign({}, opts) : {};
+      if (o.headers) Object.assign(h, o.headers);
+      o.headers = h;
+      return o;
+    }
+    return fetch(SB + path, build(tok)).then(function (r) {
+      /* لو الجلسة قديمة، القرايات لازم تشتغل بالقراءة العامة بدل ما تفشل */
+      if (r.status === 401 && tok !== SBK) return fetch(SB + path, build(SBK));
+      return r;
+    });
   }
 
   function openComments() {
