@@ -579,20 +579,32 @@
     loadComments(v, box);
   }
 
+  var pinCache = {};
   function loadComments(v, box) {
     box.textContent = "بنجيب التعليقات…";
+    sbFetch("/rest/v1/wird_pins?clip=eq." + encodeURIComponent(v.file) + "&select=comment_id")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { pinCache[v.file] = (rows && rows[0] && rows[0].comment_id) || null; })
+      .catch(function () { pinCache[v.file] = null; });
     sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,created_at,wird_profiles(username,avatar_url)&order=created_at.asc")
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (rows) {
         if (!rows.length) { box.innerHTML = '<p style="opacity:.7">مفيش تعليقات لسه. كن أول واحد.</p>'; return; }
         box.innerHTML = "";
-        rows.forEach(function (c) { if (!badComment(c.body)) box.appendChild(commentRow(c, box, v)); });
+        var pin = pinCache[v.file];
+        var pinned = rows.filter(function (c) { return pin && String(c.id) === String(pin); })[0];
+        if (pinned) box.appendChild(commentRow(pinned, box, v, true));
+        rows.forEach(function (c) {
+          if (badComment(c.body)) return;
+          if (pinned && String(c.id) === String(pinned.id)) return;
+          box.appendChild(commentRow(c, box, v));
+        });
         box.scrollTop = box.scrollHeight;
       })
       .catch(function () { box.innerHTML = '<p style="opacity:.75">التعليقات مش متاحة دلوقتي.</p>'; });
   }
 
-  function commentRow(c, box, v) {
+  function commentRow(c, box, v, isPinned) {
     var row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee)";
     row.appendChild(avatarEl(c.wird_profiles, 26));
@@ -604,6 +616,23 @@
     body.textContent = c.body;
     row.appendChild(who); row.appendChild(body);
     var sess = authToken();
+    var owner = !!(sess && v && v.user_id && sess.id === v.user_id);
+    if (sess && (owner || isAdmin())) {
+      var pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.textContent = isPinned ? "إلغاء التثبيت" : "تثبيت";
+      pinBtn.style.cssText = "flex:0 0 auto;border:0;background:transparent;color:var(--accent,#0e6a5b);font-size:11.5px;cursor:pointer;opacity:.85";
+      pinBtn.addEventListener("click", function () {
+        if (isPinned) {
+          sbFetch("/rest/v1/wird_pins?clip=eq." + encodeURIComponent(v.file), { method: "DELETE" })
+            .then(function () { flash("اتشال التثبيت"); loadComments(v, box); });
+        } else {
+          sbFetch("/rest/v1/wird_pins", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ clip: v.file, comment_id: c.id, by_user: sess.id }) })
+            .then(function (r) { flash(r.ok ? "اتثبّت" : "مش قادر أثبّته"); loadComments(v, box); });
+        }
+      });
+      row.appendChild(pinBtn);
+    }
     if (sess && ((sess.id && c.user_id === sess.id) || isAdmin())) {
       var del = document.createElement("button");
       del.type = "button"; del.textContent = "حذف";
@@ -1524,11 +1553,44 @@
         var r = w / h;
         if (r < 0.5 || r > 0.65) { flash("لازم يكون طولي ٩:١٦ زي حالات وِرد"); return; }
       }
-      flash("بنحط شعار وِرد على الفيديو…");
-      stampClip(file).then(function (out) { uploadVideo(out, d); });
+      trimSheet(file, d);
     });
     probe.addEventListener("error", function () { URL.revokeObjectURL(u); flash("مش قادر أقرا الفيديو ده"); });
   }
+  function trimSheet(file, dur) {
+    var old = document.getElementById("wsf-trim");
+    if (old) old.remove();
+    var sh = document.createElement("div");
+    sh.id = "wsf-trim";
+    sh.style.cssText = "position:fixed;inset:0;z-index:10007;background:rgba(4,10,8,.6);display:flex;align-items:flex-end";
+    var max = Math.max(1, Math.round(dur * 10) / 10);
+    sh.innerHTML = '<div style="width:100%;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);direction:rtl">' +
+      '<b style="display:block;font-size:15px;margin-bottom:10px">قصّ الفيديو قبل الرفع</b>' +
+      '<div style="font-size:12.5px;opacity:.7;margin-bottom:6px">من <span id="wsf-tr-s">0.0</span> ثانية إلى <span id="wsf-tr-e">' + max + '</span> ثانية</div>' +
+      '<input id="wsf-tr-a" type="range" min="0" max="' + max + '" step="0.1" value="0" style="width:100%">' +
+      '<input id="wsf-tr-b" type="range" min="0" max="' + max + '" step="0.1" value="' + max + '" style="width:100%">' +
+      '<div style="display:flex;gap:8px;margin-top:12px">' +
+        '<button id="wsf-tr-go" type="button" style="flex:1;border:0;border-radius:12px;padding:13px;background:#0e6a5b;color:#fff;font:inherit;font-weight:800;cursor:pointer">ارفع</button>' +
+        '<button id="wsf-tr-x" type="button" style="flex:0 0 auto;border:1px solid var(--line,#e4ddcd);border-radius:12px;padding:13px 18px;background:transparent;color:inherit;font:inherit;cursor:pointer">إلغاء</button>' +
+      '</div></div>';
+    document.body.appendChild(sh);
+    var a = sh.querySelector("#wsf-tr-a"), b = sh.querySelector("#wsf-tr-b");
+    function sync() {
+      var av = parseFloat(a.value), bv = parseFloat(b.value);
+      if (bv - av < 1) { if (document.activeElement === a) a.value = String(Math.max(0, bv - 1)); else b.value = String(Math.min(max, av + 1)); }
+      sh.querySelector("#wsf-tr-s").textContent = parseFloat(a.value).toFixed(1);
+      sh.querySelector("#wsf-tr-e").textContent = parseFloat(b.value).toFixed(1);
+    }
+    a.addEventListener("input", sync); b.addEventListener("input", sync);
+    sh.querySelector("#wsf-tr-x").addEventListener("click", function () { sh.remove(); });
+    sh.querySelector("#wsf-tr-go").addEventListener("click", function () {
+      var st = parseFloat(a.value), en = parseFloat(b.value);
+      sh.remove();
+      flash("بنحط شعار وِرد على الفيديو…");
+      stampClip(file, st, en).then(function (out) { uploadVideo(out, Math.round((en - st) * 10) / 10); });
+    });
+  }
+
   /* ختم «وِرد» + الشعار على الفيديو قبل الرفع */
   function logoDataUrl() {
     try {
@@ -1571,7 +1633,7 @@
     g.fillText(txt, x0 + size + gap, y0 + size / 2);
     g.restore();
   }
-  function stampClip(file) {
+  function stampClip(file, startAt, endAt) {
     return new Promise(function (resolve) {
       var mime = pickMime();
       if (!mime || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { resolve(file); return; }
@@ -1612,10 +1674,12 @@
           finish(new File([new Blob(chunks, { type: type })], "stamped." + ext, { type: type }));
         };
         v.addEventListener("ended", function () { setTimeout(function () { try { rec.stop(); } catch (e) {} }, 250); });
+        try { if (startAt && startAt > 0) v.currentTime = startAt; } catch (e) {}
         v.play().then(function () {
           try { rec.start(200); } catch (e) { finish(file); return; }
           (function loop() {
             if (done) return;
+            if (endAt && v.currentTime >= endAt) { setTimeout(function () { try { rec.stop(); } catch (e) {} }, 150); return; }
             if (v.ended) { setTimeout(function () { try { rec.stop(); } catch (e) {} }, 250); return; }
             try { g.drawImage(v, 0, 0, cw, ch); } catch (e) {}
             drawMark(g, cw, ch, logo);
