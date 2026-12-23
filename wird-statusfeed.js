@@ -295,14 +295,58 @@
       return s && s.access_token ? s : null;
     } catch (e) { return null; }
   }
-  function sessOk() {
-    var s = authToken();
-    if (!s || !s.access_token) return false;
-    if (s.expires_at && (s.expires_at * 1000) < (Date.now() + 30000)) return false;
-    return true;
-  }
   function askSignIn() {
     try { if (window.WirdAuth && window.WirdAuth.open) window.WirdAuth.open(); } catch (e) {}
+  }
+  /* توكن سوبابيز بيعيش ساعة، والتطبيق مش بيجدده — فبنقرا صلاحيته من الـ JWT نفسه */
+  function jwtExp(t) {
+    try {
+      var p = String(t).split(".")[1];
+      if (!p) return 0;
+      p = p.replace(/-/g, "+").replace(/_/g, "/");
+      while (p.length % 4) p += "=";
+      var j = JSON.parse(atob(p));
+      return (j && j.exp) ? j.exp : 0;
+    } catch (e) { return 0; }
+  }
+  function tokenFresh() {
+    var s = authToken();
+    if (!s || !s.access_token) return false;
+    var exp = s.expires_at || jwtExp(s.access_token);
+    if (!exp) return true;
+    return (exp * 1000) > (Date.now() + 60000);
+  }
+  var refreshing = null;
+  function refreshSession() {
+    var s = authToken();
+    if (!s || !s.refresh_token) return Promise.resolve(false);
+    if (refreshing) return refreshing;
+    refreshing = fetch(SB + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { apikey: SBK, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.access_token) return false;
+        var next = {
+          access_token: d.access_token,
+          refresh_token: d.refresh_token || s.refresh_token,
+          email: (d.user && d.user.email) || s.email || "",
+          id: (d.user && d.user.id) || s.id || ""
+        };
+        try { localStorage.setItem("wird.auth.v1", JSON.stringify(next)); } catch (e) {}
+        try { if (window.WirdAuth && window.WirdAuth.light) window.WirdAuth.light(); } catch (e) {}
+        return true;
+      })
+      .catch(function () { return false; })
+      .then(function (ok) { refreshing = null; return ok; });
+    return refreshing;
+  }
+  function ensureSession() {
+    if (!authToken()) return Promise.resolve(false);
+    if (tokenFresh()) return Promise.resolve(true);
+    return refreshSession().then(function (ok) { return ok || tokenFresh(); });
   }
   function sbFetch(path, opts) {
     var sess = authToken();
@@ -314,9 +358,10 @@
       o.headers = h;
       return o;
     }
+    var m = String((opts && opts.method) || "GET").toUpperCase();
     return fetch(SB + path, build(tok)).then(function (r) {
-      /* لو الجلسة قديمة، القرايات لازم تشتغل بالقراءة العامة بدل ما تفشل */
-      if (r.status === 401 && tok !== SBK) return fetch(SB + path, build(SBK));
+      /* القرايات بس هي اللي بترجع للمفتاح العام لو الجلسة قديمة — الكتابة لأ */
+      if (r.status === 401 && tok !== SBK && (m === "GET" || m === "HEAD")) return fetch(SB + path, build(SBK));
       return r;
     });
   }
@@ -349,13 +394,15 @@
     var box = sheet.querySelector("#wsf-cm-list");
     var inp = sheet.querySelector("#wsf-cm-in");
     var sendBtn = sheet.querySelector("#wsf-cm-send");
-    if (!sessOk()) {
-      /* اللي مش داخل بحساب مينفعش يكتب أصلاً — بنعرض له الدخول بدل الإرسال */
+    if (!authToken()) {
+      /* مفيش جلسة خالص — ساعتها بس بنعرض الدخول بدل الإرسال */
       inp.disabled = true;
       inp.placeholder = "سجّل دخولك الأول عشان تكتب تعليق";
       sendBtn.textContent = "دخول";
       sendBtn.addEventListener("click", askSignIn);
     } else {
+      /* فيه جلسة: لو التوكن قديم بنجدده في الخلفية قبل ما يكتب */
+      try { ensureSession(); } catch (e) {}
       sendBtn.addEventListener("click", function () {
         var txt = (inp.value || "").trim();
         if (!txt) return;
@@ -403,14 +450,16 @@
   }
 
   function sendComment(v, txt, box, sheet) {
-    if (!sessOk()) { askSignIn(); return; }
+    if (!authToken()) { askSignIn(); return; }
     /* الاسم بيتكتب من الجلسة على السيرفر — مش من المتصفح */
     var payload = { clip: v.file, body: txt };
-    sbFetch("/rest/v1/" + CM_TABLE, { method: "POST", headers: { Prefer: "return=representation" },
-      body: JSON.stringify(payload) })
+    ensureSession()
+      .then(function () {
+        return sbFetch("/rest/v1/" + CM_TABLE, { method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify(payload) });
+      })
       .then(function (r) {
-        if (r.status === 401 || r.status === 403) { askSignIn(); throw new Error("auth"); }
-        if (!r.ok) throw new Error(r.status);
+        if (!r.ok) throw new Error(String(r.status));
         return r.json();
       })
       .then(function () {
@@ -419,7 +468,19 @@
         loadComments(v, box);
         paintCmtCount();
       })
-      .catch(function () { flash("مش قادر أضيف التعليق"); });
+      .catch(function (e) {
+        /* فشل الإرسال مش معناه إنه مش داخل — بنقول الغلط الحقيقي بدل صفحة الدخول */
+        var code = String((e && e.message) || "").replace("http ", "");
+        flash("مش قادر أضيف التعليق — جرّب تاني");
+        var note = document.getElementById("wsf-cm-err");
+        if (!note) {
+          note = document.createElement("div");
+          note.id = "wsf-cm-err";
+          note.style.cssText = "font-size:11.5px;color:#b3261e;padding:6px 2px 0";
+          box.parentNode.appendChild(note);
+        }
+        note.textContent = "فشل الإرسال" + (code && code !== "undefined" ? " (" + code + ")" : "");
+      });
   }
 
   function paint(i) {
