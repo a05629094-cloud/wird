@@ -342,7 +342,7 @@
     if (document.getElementById("wird-feed-loader")) return;
     var s = document.createElement("script");
     s.id = "wird-feed-loader";
-    s.src = "wird-feed.js?v=1";
+    s.src = "wird-feed.js?v=32";
     s.defer = true;
     document.head.appendChild(s);
   } catch (e) {}
