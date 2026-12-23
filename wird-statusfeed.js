@@ -1129,10 +1129,101 @@
         var r = w / h;
         if (r < 0.5 || r > 0.65) { flash("لازم يكون طولي ٩:١٦ زي حالات وِرد"); return; }
       }
-      uploadVideo(file, d);
+      flash("بنحط شعار وِرد على الفيديو…");
+      stampClip(file).then(function (out) { uploadVideo(out, d); });
     });
     probe.addEventListener("error", function () { URL.revokeObjectURL(u); flash("مش قادر أقرا الفيديو ده"); });
   }
+  /* ختم «وِرد» + الشعار على الفيديو قبل الرفع */
+  function logoDataUrl() {
+    try {
+      var b = document.querySelector(".wird-badge");
+      if (!b) return "";
+      var bg = getComputedStyle(b).backgroundImage || "";
+      var m = bg.match(/url\(["']?(data:[^"')]+)["']?\)/);
+      return m ? m[1] : "";
+    } catch (e) { return ""; }
+  }
+  function pickMime() {
+    var list = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    for (var i = 0; i < list.length; i++) {
+      try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+    }
+    return "";
+  }
+  function drawMark(g, w, h, logo) {
+    var pad = Math.round(w * 0.045);
+    var size = Math.round(Math.min(w, h) * 0.11);
+    g.save();
+    g.globalAlpha = 0.78;
+    if (logo && logo.complete && logo.naturalWidth) {
+      g.drawImage(logo, pad, h - pad - size, size, size);
+    }
+    g.globalAlpha = 0.72;
+    g.fillStyle = "#ffffff";
+    g.font = "700 " + Math.round(size * 0.62) + "px 'Noto Naskh Arabic', system-ui, sans-serif";
+    g.textAlign = "right";
+    g.textBaseline = "middle";
+    g.shadowColor = "rgba(0,0,0,.45)";
+    g.shadowBlur = Math.round(size * 0.12);
+    g.fillText("وِرد", w - pad, h - pad - size / 2);
+    g.restore();
+  }
+  function stampClip(file) {
+    return new Promise(function (resolve) {
+      var mime = pickMime();
+      if (!mime || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { resolve(file); return; }
+      var v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.setAttribute("playsinline", "");
+      var u = URL.createObjectURL(file);
+      v.src = u;
+      var done = false;
+      function finish(out) { if (done) return; done = true; try { URL.revokeObjectURL(u); } catch (e) {} resolve(out); }
+      v.addEventListener("error", function () { finish(file); });
+      v.addEventListener("loadedmetadata", function () {
+        var w = v.videoWidth || 720, h = v.videoHeight || 1280;
+        var k = Math.min(1, 720 / Math.max(w, h));
+        var cw = Math.round(w * k / 2) * 2, ch = Math.round(h * k / 2) * 2;
+        var cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        var g = cv.getContext("2d");
+        var logo = new Image();
+        var ld = logoDataUrl();
+        if (ld) logo.src = ld;
+        var stream = cv.captureStream(30);
+        try {
+          if (v.captureStream) {
+            var vs = v.captureStream();
+            var at = vs.getAudioTracks && vs.getAudioTracks();
+            if (at && at.length) stream.addTrack(at[0]);
+          }
+        } catch (e) {}
+        var rec;
+        try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 }); }
+        catch (e) { finish(file); return; }
+        var chunks = [];
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          var type = rec.mimeType || mime;
+          var ext = type.indexOf("mp4") >= 0 ? "mp4" : "webm";
+          if (!chunks.length) { finish(file); return; }
+          finish(new File([new Blob(chunks, { type: type })], "stamped." + ext, { type: type }));
+        };
+        v.addEventListener("ended", function () { setTimeout(function () { try { rec.stop(); } catch (e) {} }, 250); });
+        v.play().then(function () {
+          try { rec.start(200); } catch (e) { finish(file); return; }
+          (function loop() {
+            if (done) return;
+            if (v.ended) { setTimeout(function () { try { rec.stop(); } catch (e) {} }, 250); return; }
+            try { g.drawImage(v, 0, 0, cw, ch); } catch (e) {}
+            drawMark(g, cw, ch, logo);
+            requestAnimationFrame(loop);
+          })();
+        }).catch(function () { finish(file); });
+      });
+    });
+  }
+
   function uploadVideo(file, dur) {
     var sess = authToken();
     if (!sess) { askSignIn(); return; }
