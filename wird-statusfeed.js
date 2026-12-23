@@ -1386,6 +1386,11 @@
     }
   };
   window.WirdSetup = { open: askUsername };
+  /* لو زر الحساب في الهيدر اترسم قبل ما الموديول يتحمّل، نلوّنه دلوقتي */
+  try {
+    var hb0 = document.getElementById("wa-btn");
+    if (hb0 && hb0.querySelector("#wa-me-nm")) window.WirdAccount.paintButton(hb0);
+  } catch (e) {}
 
   window.WirdStatusFeed = { open: open, close: close, count: function () { return list ? list.length : 0; } };
 })();

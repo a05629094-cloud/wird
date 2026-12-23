@@ -447,14 +447,16 @@
       '<path d="M4.6 20c.6-3.6 3.7-5.6 7.4-5.6s6.8 2 7.4 5.6"/></svg>';
     if (token()) {
       b.setAttribute("aria-label", "حسابك");
-      b.style.cssText = "display:flex;align-items:center;gap:6px;max-width:44vw;border-radius:999px;padding:3px 10px 3px 4px;border:1px solid var(--line,#e4ddcd);background:var(--surface,#fffdf7);color:inherit;cursor:pointer;overflow:hidden";
+      b.style.cssText = "display:flex;align-items:center;gap:6px;width:auto;min-width:38px;height:38px;max-width:46vw;border-radius:999px;padding:0 10px 0 4px;border:1px solid var(--line,#e4ddcd);background:var(--surface,#fffdf7);color:inherit;cursor:pointer;overflow:hidden;box-sizing:border-box";
       b.innerHTML = '<span id="wa-me-av" style="flex:0 0 auto;display:inline-flex;width:24px;height:24px;border-radius:50%;overflow:hidden"></span>' +
-        '<span id="wa-me-nm" style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22vw">حسابك</span>';
+        '<span id="wa-me-nm" style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:19vw">حسابك</span>';
       b.addEventListener("click", function () {
         try { if (window.WirdAccount && window.WirdAccount.open) { window.WirdAccount.open(); return; } } catch (e) {}
         open();
       });
-      setTimeout(function () { try { if (window.WirdAccount && window.WirdAccount.paintButton) window.WirdAccount.paintButton(b); } catch (e) {} }, 400);
+      [300, 900, 1800, 3500].forEach(function (d) {
+        setTimeout(function () { try { if (window.WirdAccount && window.WirdAccount.paintButton) window.WirdAccount.paintButton(b); } catch (e) {} }, d);
+      });
       setInterval(function () { try { if (window.WirdAccount && window.WirdAccount.paintButton) window.WirdAccount.paintButton(b); } catch (e) {} }, 8000);
     } else {
       b.addEventListener("click", open);
