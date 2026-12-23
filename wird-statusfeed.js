@@ -1822,14 +1822,22 @@
   function prayerTimes() {
     var host = document.getElementById("view-prayer");
     if (!host) return null;
-    var txt = (host.innerText || "");
-    var times = txt.match(/\b([0-2]?\d:[0-5]\d)\b/g);
-    if (!times || times.length < 5) return null;
     var names = ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"];
+    var lines = String(host.innerText || "").split("\n");
     var out = [];
-    for (var i = 0; i < Math.min(times.length, 6); i++) {
-      var parts = times[i].split(":");
-      out.push({ name: names[i] || ("صلاة " + (i + 1)), h: parseInt(parts[0], 10) % 24, m: parseInt(parts[1], 10) });
+    for (var i = 0; i < lines.length && out.length < names.length; i++) {
+      var line = lines[i];
+      var which = -1;
+      for (var k = 0; k < names.length; k++) { if (line.indexOf(names[k]) >= 0) { which = k; break; } }
+      if (which < 0) continue;
+      var m = line.match(/([0-2]?\d:[0-5]\d)\s*([\u0635\u0645])?/);
+      if (!m) continue;
+      var parts = m[1].split(":");
+      var h = parseInt(parts[0], 10), mi = parseInt(parts[1], 10);
+      var pm = m[2] === "\u0645";
+      if (pm && h < 12) h += 12;
+      if (!pm && h === 12) h = 0;
+      out.push({ name: names[which], h: h, m: mi });
     }
     return out.length >= 5 ? out : null;
   }
@@ -1912,6 +1920,22 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mountMushaf(); mountSky(); });
   else { mountMushaf(); mountSky(); }
 
+  /* إصلاح الوضع الليلي: فيه قاعدة لاحقة بتحط ألوان النهار على [data-theme="dark"] كمان */
+  (function darkFix() {
+    if (document.getElementById("wird-darkfix")) return;
+    var st = document.createElement("style");
+    st.id = "wird-darkfix";
+    st.textContent = '.wird-app[data-theme="dark"]{--bg:#0a1512;--bg2:#0e1d18;--surface:#11201b;--surface2:#16281f;' +
+      '--ink:#e9f2ee;--muted:#94aa9f;--line:#22362d;--accent:#45c3a2;--accent2:#5fd6b4;--on-accent:#05201a;' +
+      '--soft:#17342b;--gold:#d7ad60;--shadow:0 14px 34px rgba(0,0,0,.5);}';
+    document.head.appendChild(st);
+  })();
+  setInterval(function () {
+    var st = document.getElementById("wird-darkfix");
+    if (st && st.parentNode !== document.head) document.head.appendChild(st);
+    else if (!st) { try { document.head.appendChild(document.createElement("style")); } catch (e) {} }
+  }, 4000);
+
   /* ---------- فانوس الورد اليومي ---------- */
   function lanternPlan() {
     var st = null;
@@ -1921,7 +1945,13 @@
     try { done = (st && st.stats && st.stats[today] && st.stats[today].dhikr) || 0; } catch (e) { done = 0; }
     var ch = (st && st.adhkarCh) || 1;
     var total = 0;
-    try { if (window.WIRD_CHAPTER_TOTAL) total = window.WIRD_CHAPTER_TOTAL(ch) || 0; } catch (e) { total = 0; }
+    /* الورد اليومي = أذكار الصباح والمساء (الفصل ٢٧)، ولو مش موجود نرجع للفصل اللي هو فيه */
+    try {
+      if (window.WIRD_CHAPTER_TOTAL) {
+        total = window.WIRD_CHAPTER_TOTAL(27) || 0;
+        if (!total) total = window.WIRD_CHAPTER_TOTAL(ch) || 0;
+      }
+    } catch (e) { total = 0; }
     if (!total) total = 100;
     return { done: Math.min(done, total), total: total, raw: done };
   }
