@@ -85,6 +85,11 @@
     "}",
 
 
+    /* ---------- شعار علي + سطر الصانع ---------- */
+    ".wp-emblem{width:58px;height:58px;border-radius:50%;display:block;margin:2px auto 10px;",
+    "  object-fit:cover;box-shadow:0 4px 14px rgba(14,42,34,.18);}",
+    ".wp-emblem-mini{width:20px;height:20px;border-radius:50%;display:inline-block;",
+    "  vertical-align:-4px;margin-inline-end:6px;object-fit:cover;opacity:.95;}",
     /* ---------- شاشات ضيقة ---------- */
     "@media (max-width:360px){",
     "  .wird-qtools>button{font-size:10.5px;padding:9px 3px;letter-spacing:-.2px;}",
@@ -206,11 +211,42 @@
     ob.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   }
 
+
+  /* شعار وش علي + سطر «صانع التطبيق» — الشعار في شاشة «حول التطبيق» وفي سطر الترحيب. */
+  var EMBLEM = "ali-emblem.png?v=1";
+  function addEmblems() {
+    try {
+      var about = document.querySelector(".wird-about");
+      if (about && about.parentNode && !about.parentNode.querySelector(".wp-emblem")) {
+        var big = document.createElement("img");
+        big.className = "wp-emblem";
+        big.src = EMBLEM;
+        big.alt = "شعار علي أحمد";
+        big.decoding = "async";
+        about.parentNode.insertBefore(big, about);
+      }
+      var greet = document.getElementById("greet");
+      if (greet && !greet.hidden && !greet.querySelector(".wp-emblem-mini")) {
+        var mini = document.createElement("img");
+        mini.className = "wp-emblem-mini";
+        mini.src = EMBLEM;
+        mini.alt = "";
+        mini.decoding = "async";
+        greet.insertBefore(mini, greet.firstChild);
+      }
+    } catch (e) {}
+  }
+
   function boot() {
     inject();
     mergeStrips();
     watch();
     watchHistory();
+    addEmblems();
+    if (window.MutationObserver) {
+      new MutationObserver(function () { addEmblems(); })
+        .observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
