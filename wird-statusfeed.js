@@ -24,12 +24,16 @@
     "  background:linear-gradient(0deg,rgba(7,16,13,.88),rgba(7,16,13,0));pointer-events:none;}",
     ".wsf-cap b{display:block;font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.7;font-weight:600;}",
     ".wsf-cap span{display:block;font-size:12px;opacity:.72;margin-top:4px;}",
-    ".wsf-rail{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 146px);z-index:3;",
-    "  display:flex;flex-direction:column;align-items:center;gap:14px;}",
-    ".wsf-act{width:46px;height:46px;border-radius:50%;border:1px solid rgba(244,239,226,.28);background:rgba(7,16,13,.62);",
-    "  color:#f4efe2;font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;}",
-    ".wsf-act.on{background:var(--accent,#0e6a5b);border-color:var(--accent,#0e6a5b);color:#fff;}",
-    ".wsf-cnt{font-size:11px;opacity:.85;direction:ltr;margin-top:-6px;min-height:12px;}",
+    ".wsf-rail{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:3;",
+    "  display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none;}",
+    ".wsf-act{pointer-events:auto;width:46px;height:46px;border:0;background:transparent;padding:0;margin:0;",
+    "  color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;",
+    "  filter:drop-shadow(0 2px 5px rgba(0,0,0,.55));-webkit-tap-highlight-color:transparent;}",
+    ".wsf-act svg{width:27px;height:27px;display:block;}",
+    ".wsf-act.on{color:#ff4d6d;}",
+    ".wsf-act.fav.on{color:#e8c46a;}",
+    ".wsf-cnt{pointer-events:none;font-size:11px;font-weight:700;color:#fff;opacity:.95;margin-top:-14px;",
+    "  text-shadow:0 1px 3px rgba(0,0,0,.6);direction:ltr;min-height:12px;}",
     ".wsf-mute{position:absolute;inset-inline-end:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);width:42px;height:42px;",
     "  border-radius:50%;border:1px solid rgba(244,239,226,.28);background:rgba(7,16,13,.6);color:#f4efe2;font-size:16px;cursor:pointer;}",
     ".wsf-dl{position:absolute;inset-inline-start:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);",
@@ -48,6 +52,18 @@
     document.head.appendChild(st);
   }
 
+  var ICON = {
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.6-7-9.5A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 3.5C19 15.4 12 20 12 20z"/></svg>',
+    heartOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><path d="M12 20s-7-4.6-7-9.5A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 3.5C19 15.4 12 20 12 20z"/></svg>',
+    comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 11.5A7.5 7.5 0 0 1 13.5 19H8l-4 3v-5.2A7.5 7.5 0 0 1 11 5h2.5A7.5 7.5 0 0 1 21 11.5z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6h14v-6"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.2L6 21z"/></svg>',
+    bookOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><path d="M6 3h12v18l-6-4.2L6 21z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 20h14"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M15 8.5a4.5 4.5 0 0 1 0 7"/></svg>'
+  };
+
   function build() {
     if (root) return;
     root = document.createElement("div");
@@ -64,12 +80,22 @@
     scroller = root.querySelector("#wsf-scroll");
     var rail = document.createElement("div");
     rail.className = "wsf-rail";
-    rail.innerHTML = '<button type="button" class="wsf-act" id="wsf-like" aria-label="إعجاب">♡</button>' +
+    rail.innerHTML =
+      '<button type="button" class="wsf-act" id="wsf-like" aria-label="إعجاب">' + ICON.heart + '</button>' +
       '<span class="wsf-cnt" id="wsf-like-n"></span>' +
-      '<button type="button" class="wsf-act" id="wsf-share" aria-label="مشاركة">↗</button>';
+      '<button type="button" class="wsf-act" id="wsf-cmt" aria-label="تعليقات">' + ICON.comment + '</button>' +
+      '<span class="wsf-cnt" id="wsf-cmt-n"></span>' +
+      '<button type="button" class="wsf-act" id="wsf-share" aria-label="مشاركة">' + ICON.share + '</button>' +
+      '<button type="button" class="wsf-act fav" id="wsf-fav" aria-label="المفضلة">' + ICON.book + '</button>' +
+      '<button type="button" class="wsf-act" id="wsf-dl" aria-label="تنزيل">' + ICON.down + '</button>' +
+      '<button type="button" class="wsf-act" id="wsf-mute" aria-label="الصوت">' + ICON.mute + '</button>';
     root.appendChild(rail);
     rail.querySelector("#wsf-like").addEventListener("click", toggleLike);
+    rail.querySelector("#wsf-cmt").addEventListener("click", openComments);
     rail.querySelector("#wsf-share").addEventListener("click", shareClip);
+    rail.querySelector("#wsf-fav").addEventListener("click", toggleFav);
+    rail.querySelector("#wsf-dl").addEventListener("click", downloadClip);
+    rail.querySelector("#wsf-mute").addEventListener("click", toggleMute);
     root.querySelector("#wsf-close").addEventListener("click", close);
     scroller.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("keydown", onKey);
@@ -113,24 +139,11 @@
       vid.preload = "none";
       if (v.poster) vid.poster = "status/" + v.poster;
       vid.dataset.src = "status/" + v.file;
-      var dl = document.createElement("button");
-      dl.type = "button"; dl.className = "wsf-dl"; dl.textContent = "تنزيل";
-      dl.addEventListener("click", function () {
-        var a = document.createElement("a");
-        a.href = "status/" + v.file;
-        a.download = v.file;
-        a.rel = "noopener";
-        document.body.appendChild(a); a.click(); a.remove();
-      });
-      s.appendChild(vid); s.appendChild(dl);
+      s.appendChild(vid);
       frag.appendChild(s);
       slides.push(s); vids.push(vid);
     });
     scroller.appendChild(frag);
-    var mute = document.createElement("button");
-    mute.type = "button"; mute.className = "wsf-mute"; mute.id = "wsf-mute"; mute.textContent = "🔇";
-    mute.addEventListener("click", toggleMute);
-    root.appendChild(mute);
     paint(0);
   }
 
@@ -147,14 +160,29 @@
     if (all[k]) delete all[k]; else all[k] = Date.now();
     try { localStorage.setItem(LIKE_KEY, JSON.stringify(all)); } catch (e) {}
     paintLike();
+    paintFav();
+    paintCmtCount();
   }
+  function paintCmtCount() {
+    var v = list && list[idx];
+    var n = root.querySelector("#wsf-cmt-n");
+    if (!n || !v) return;
+    n.textContent = "";
+    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id", { method: "HEAD", headers: { Prefer: "count=exact" } })
+      .then(function (r) {
+        var cr = r.headers.get("content-range") || "";
+        var total = cr.split("/")[1];
+        if (total && total !== "0") n.textContent = total;
+      }).catch(function () {});
+  }
+
   function paintLike() {
     var v = list && list[idx];
     var b = root.querySelector("#wsf-like"), n = root.querySelector("#wsf-like-n");
     if (!b) return;
     var on = isLiked(v);
     b.classList.toggle("on", on);
-    b.textContent = on ? "♥" : "♡";
+    b.innerHTML = on ? ICON.heartOn : ICON.heart;
     if (n) n.textContent = on ? "1" : "";
   }
   function shareClip() {
@@ -186,11 +214,178 @@
     t._h = setTimeout(function () { t.style.opacity = "0"; }, 1600);
   }
 
+
+  /* ---------- تنزيل: الملف الأصلي زي ما هو، من غير أي طبقة ---------- */
+  function downloadClip() {
+    var v = list && list[idx];
+    if (!v) return;
+    var a = document.createElement("a");
+    a.href = "status/" + v.file;
+    a.download = v.file;
+    a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    flash("بننزّل الفيديو الأصلي");
+  }
+
+  /* ---------- المفضلة: نفس مفضلة التطبيق ---------- */
+  function favId(v) { return "clip:" + (v.file || ""); }
+  function ensureInAll(v) {
+    try {
+      if (typeof ALL === "undefined" || !ALL) return;
+      var id = favId(v);
+      if (!ALL[id]) ALL[id] = { title: v.title || "حالة وِرد", text: v.text || "", chapter: v.meta || "", repeat: 1, src: v.meta || "" };
+    } catch (e) {}
+  }
+  function isFav(v) {
+    try {
+      if (typeof state === "undefined" || !state || !state.favs) return false;
+      var id = favId(v);
+      return state.favs.some(function (f) { return f && f.id === id; });
+    } catch (e) { return false; }
+  }
+  function toggleFav() {
+    var v = list && list[idx];
+    if (!v) return;
+    try {
+      if (typeof state === "undefined" || !state) { flash("مش قادر أوصل للمفضلة"); return; }
+      if (!state.favs) state.favs = [];
+      var id = favId(v);
+      var at = -1;
+      for (var i = 0; i < state.favs.length; i++) if (state.favs[i] && state.favs[i].id === id) at = i;
+      if (at >= 0) { state.favs.splice(at, 1); flash("اتشال من المفضلة"); }
+      else { ensureInAll(v); state.favs.push({ t: "dua", id: id }); flash("اتحفظ في المفضلة"); }
+      if (typeof save === "function") save();
+      paintFav();
+    } catch (e) { flash("مش قادر أحفظ"); }
+  }
+  function paintFav() {
+    var v = list && list[idx];
+    var b = root.querySelector("#wsf-fav");
+    if (!b) return;
+    var on = isFav(v);
+    b.classList.toggle("on", on);
+    b.innerHTML = on ? ICON.bookOn : ICON.book;
+  }
+
+  /* ---------- التعليقات ---------- */
+  var SB = "https://hhlcomqjantwreqlepwc.supabase.co";
+  var SBK = "sb_publishable_tB4L62FX3e7oUx8qqzzHZA_CWLG8sTv";
+  var CM_TABLE = "wird_comments";
+
+  function authToken() {
+    try {
+      var raw = localStorage.getItem("wird.auth.v1");
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      return s && s.access_token ? s : null;
+    } catch (e) { return null; }
+  }
+  function sbFetch(path, opts) {
+    var sess = authToken();
+    var h = { apikey: SBK, "Content-Type": "application/json" };
+    if (sess && sess.access_token) h.Authorization = "Bearer " + sess.access_token;
+    return fetch(SB + path, Object.assign({ headers: h }, opts || {}));
+  }
+
+  function openComments() {
+    var v = list && list[idx];
+    if (!v) return;
+    var old = document.getElementById("wsf-cm");
+    if (old) old.remove();
+    var sess = authToken();
+    var sheet = document.createElement("div");
+    sheet.id = "wsf-cm";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:10002;background:rgba(4,10,8,.55);display:flex;align-items:flex-end";
+    sheet.innerHTML =
+      '<div style="width:100%;max-height:74vh;background:var(--surface,#fffdf7);color:var(--text,#1d2a24);' +
+      'border-radius:22px 22px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 12px)">' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">' +
+      '<b style="flex:1;font-size:15px">التعليقات</b>' +
+      '<button id="wsf-cm-x" type="button" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line,#e4ddcd);background:transparent;font-size:15px;cursor:pointer">✕</button></div>' +
+      '<div id="wsf-cm-list" style="flex:1;min-height:80px;overflow:auto;font-size:13.5px;line-height:1.8"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+      '<input id="wsf-cm-in" type="text" placeholder="اكتب تعليقك…" style="flex:1;border:1px solid var(--line,#e4ddcd);' +
+      'border-radius:12px;padding:11px 12px;font:inherit;font-size:13.5px;background:var(--bg,#faf7f0);color:inherit">' +
+      '<button id="wsf-cm-send" type="button" style="border:0;border-radius:12px;padding:11px 16px;background:var(--accent,#0e6a5b);' +
+      'color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer">إرسال</button></div>' +
+      '</div>';
+    document.body.appendChild(sheet);
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.remove(); });
+    sheet.querySelector("#wsf-cm-x").addEventListener("click", function () { sheet.remove(); });
+    var box = sheet.querySelector("#wsf-cm-list");
+    var inp = sheet.querySelector("#wsf-cm-in");
+    if (!sess) {
+      box.innerHTML = '<p style="opacity:.75">سجّل دخولك الأول عشان تكتب تعليق.</p>';
+      inp.disabled = true;
+      sheet.querySelector("#wsf-cm-send").disabled = true;
+    } else {
+      sheet.querySelector("#wsf-cm-send").addEventListener("click", function () {
+        var txt = (inp.value || "").trim();
+        if (!txt) return;
+        sendComment(v, txt, box, sheet);
+      });
+    }
+    loadComments(v, box);
+  }
+
+  function loadComments(v, box) {
+    box.textContent = "بنجيب التعليقات…";
+    sbFetch("/rest/v1/" + CM_TABLE + "?clip=eq." + encodeURIComponent(v.file) + "&select=id,body,user_id,author,created_at&order=created_at.asc")
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (rows) {
+        if (!rows.length) { box.innerHTML = '<p style="opacity:.7">مفيش تعليقات لسه. كن أول واحد.</p>'; return; }
+        box.innerHTML = "";
+        rows.forEach(function (c) { box.appendChild(commentRow(c, box, v)); });
+        box.scrollTop = box.scrollHeight;
+      })
+      .catch(function () { box.innerHTML = '<p style="opacity:.75">التعليقات مش متاحة دلوقتي.</p>'; });
+  }
+
+  function commentRow(c, box, v) {
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee)";
+    var who = document.createElement("b");
+    who.style.cssText = "flex:0 0 auto;font-size:12.5px;color:var(--accent,#0e6a5b)";
+    who.textContent = (c.author || "مستخدم") + ":";
+    var body = document.createElement("span");
+    body.style.flex = "1";
+    body.textContent = c.body;
+    row.appendChild(who); row.appendChild(body);
+    var sess = authToken();
+    if (sess && sess.id && c.user_id === sess.id) {
+      var del = document.createElement("button");
+      del.type = "button"; del.textContent = "حذف";
+      del.style.cssText = "flex:0 0 auto;border:0;background:transparent;color:#b33;font-size:12px;cursor:pointer";
+      del.addEventListener("click", function () {
+        sbFetch("/rest/v1/" + CM_TABLE + "?id=eq." + encodeURIComponent(c.id), { method: "DELETE" })
+          .then(function (r) { if (r.ok) row.remove(); });
+      });
+      row.appendChild(del);
+    }
+    return row;
+  }
+
+  function sendComment(v, txt, box, sheet) {
+    var sess = authToken();
+    if (!sess || !sess.access_token) { flash("سجّل دخولك الأول"); return; }
+    var payload = { clip: v.file, body: txt, author: sess.email || "مستخدم" };
+    sbFetch("/rest/v1/" + CM_TABLE, { method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify(payload) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function () {
+        sheet.querySelector("#wsf-cm-in").value = "";
+        loadComments(v, box);
+      })
+      .catch(function () { flash("مش قادر أضيف التعليق"); });
+  }
+
   function paint(i) {
     idx = Math.max(0, Math.min(slides.length - 1, i));
     var n = root.querySelector("#wsf-n");
     if (n) n.textContent = slides.length ? (idx + 1) + " / " + slides.length : "";
     paintLike();
+    paintFav();
+    paintCmtCount();
   }
 
   function load(i) {
@@ -226,7 +421,7 @@
   function toggleMute() {
     muted = !muted;
     var btn = root.querySelector("#wsf-mute");
-    if (btn) btn.textContent = muted ? "🔇" : "🔊";
+    if (btn) btn.innerHTML = muted ? ICON.mute : ICON.sound;
     for (var i = 0; i < vids.length; i++) vids[i].muted = muted;
     if (vids[idx]) { var p = vids[idx].play(); if (p && p.catch) p.catch(function () {}); }
   }
