@@ -3433,6 +3433,16 @@ function initApp(root, options) {
     save();
     return true;
   }
+  /* خطّاف بسيط عشان شاشات تانية (زي فيد الحالات) تضيف للمفضلة بنفس الطريقة */
+  window.WIRD_FAV = {
+    has: function (f) { try { return isFav(favKey(f)); } catch (e) { return false; } },
+    toggle: function (f) {
+      try {
+        if (f && f.id && f.meta && typeof ALL !== "undefined" && ALL && !ALL[f.id]) ALL[f.id] = f.meta;
+        return toggleFav({ t: f.t, id: f.id });
+      } catch (e) { return false; }
+    }
+  };
   function favLabel(f) {
     if (f.t === "ayah") {
       const m = surahMeta(f.s);
@@ -4955,14 +4965,14 @@ window.WIRD_MARK_HIFZ = function (s, a) { try { state.hifz[s + ":" + a] = true; 
 window.WIRD_IS_HIFZ = function (s, a) { try { return !!state.hifz[s + ":" + a]; } catch (e) { return false; } };
 initApp(document.getElementById("root"));
 </script>
-<script src="status-videos.js?v=37"></script>
-<script src="wird-quran.js?v=37"></script>
-<script src="wird-prayer.js?v=37"></script>
-<script src="wird-notify.js?v=37" defer></script>
-<script src="wird-plus.js?v=37" defer></script>
-<script src="wird-share.js?v=37" defer></script>
-<script src="wird-group.js?v=37" defer></script>
-<script src="wird-recite.js?v=37" defer></script>
+<script src="status-videos.js?v=38"></script>
+<script src="wird-quran.js?v=38"></script>
+<script src="wird-prayer.js?v=38"></script>
+<script src="wird-notify.js?v=38" defer></script>
+<script src="wird-plus.js?v=38" defer></script>
+<script src="wird-share.js?v=38" defer></script>
+<script src="wird-group.js?v=38" defer></script>
+<script src="wird-recite.js?v=38" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
@@ -4976,7 +4986,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<script src="./install-app.js?v=37" data-app="وِرد" data-accent="var(--accent,#0e6a5b)" data-accent-ink="var(--on-accent,#ffffff)" data-mount=".wird-top" data-where="after" defer></script>
-<script src="./migrate-banner.js?v=37" defer></script>
+<script src="./install-app.js?v=38" data-app="وِرد" data-accent="var(--accent,#0e6a5b)" data-accent-ink="var(--on-accent,#ffffff)" data-mount=".wird-top" data-where="after" defer></script>
+<script src="./migrate-banner.js?v=38" defer></script>
 </body>
 </html>
