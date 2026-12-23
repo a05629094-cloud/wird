@@ -267,23 +267,27 @@
   }
 
   function mountLaunchers() {
+    /* نسخة واحدة بس من زرار «وضع الحفظ»: الزرار اللي في صف أدوات الصفحة.
+       أي زرار زيادة قديم بيتشال عشان مايفضلش عايم فوق الصفحة. */
     var host = document.getElementById("view-quran");
-    if (!host || host.querySelector("#wh-launch")) return;
-    var btn = el("button", "border:1px solid rgba(14,106,91,.25);background:#fff;color:#0e6a5b;" +
-      "border-radius:14px;padding:12px 14px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;flex:1 1 30%", "وضع الحفظ");
-    btn.id = "wh-launch";
-    btn.type = "button";
-    btn.addEventListener("click", function () { open(state.s, state.a); });
-    var existing = host.querySelectorAll("button");
-    var row = null;
-    for (var i = 0; i < existing.length; i++) {
-      if (/شغّل سورة|ابحث في القرآن/.test(existing[i].textContent || "")) { row = existing[i].parentNode; break; }
-    }
-    if (row) row.appendChild(btn);
-    else host.insertBefore(btn, host.firstChild);
+    if (!host) return;
+    var strays = host.querySelectorAll("#wh-launch");
+    for (var i = 0; i < strays.length; i++) strays[i].remove();
+  }
+
+  function injectCss() {
+    if (document.getElementById("wh-css")) return;
+    var st = document.createElement("style");
+    st.id = "wh-css";
+    st.textContent = ".wird-qtools .wird-hifzbtn{padding:9px 6px;border:0;border-radius:12px;" +
+      "background:var(--surface2);font-size:12.5px;font-weight:600;color:var(--muted);" +
+      "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 calc(33.3% - 6px);min-width:0;}" +
+      ".wird-qtools .wird-hifzbtn.is-on{background:var(--soft);color:var(--accent);}";
+    document.head.appendChild(st);
   }
 
   window.WirdHifz = { open: open, close: close };
+  injectCss();
   setInterval(mountLaunchers, 1500);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountLaunchers);
   else mountLaunchers();
