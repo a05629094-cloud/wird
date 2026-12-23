@@ -1759,6 +1759,244 @@
       if (opened) { loadList().then(function () { render(); }); }
     }).catch(function () { btn.disabled = false; btn.textContent = "حذف"; flash("المسح فشل — جرّب تاني"); });
   }
+  /* ---------- مصحف الختمة ---------- */
+  function khatmaPlan() {
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem("wird.state.v1") || "null"); } catch (e) { return null; }
+    var k = st && st.khatma;
+    if (!k || !k.start) return null;
+    var cur = (st.bookmark && st.bookmark.p) || st.quranPage || k.start;
+    var total = Math.max(1, 604 - k.start + 1);
+    var read = Math.max(0, Math.min(total, cur - k.start + 1));
+    return { read: read, total: total, frac: read / total };
+  }
+  function mountMushaf() {
+    if (document.getElementById("wird-mushaf")) return;
+    var host = document.getElementById("khatma-body");
+    if (!host) return;
+    var p = khatmaPlan();
+    var box = document.createElement("div");
+    box.id = "wird-mushaf";
+    box.style.cssText = "display:flex;align-items:center;gap:9px;margin:6px 2px 8px;user-select:none";
+    box.innerHTML =
+      '<svg viewBox="0 0 72 44" width="58" height="36" aria-hidden="true" style="flex:0 0 auto;display:block;overflow:visible">' +
+        '<path d="M6 36h60" stroke="currentColor" stroke-width="1.4" opacity=".35"/>' +
+        '<g id="wird-mushaf-open" style="transition:opacity .45s ease">' +
+          '<path id="wird-mushaf-read" d="M10 34h22v-2H10z" fill="currentColor" opacity=".8"/>' +
+          '<path d="M36 34h26v-2H36z" fill="currentColor" opacity=".28"/>' +
+          '<path d="M8 34c0-1.1.9-2 2-2h22v2H8z" fill="currentColor" opacity=".35"/>' +
+          '<path d="M36 34c0-1.1.9-2 2-2h22v2H36z" fill="currentColor" opacity=".18"/>' +
+        '</g>' +
+        '<g id="wird-mushaf-closed" style="opacity:0;transition:opacity .45s ease">' +
+          '<rect x="14" y="18" width="44" height="16" rx="2.5" fill="currentColor" opacity=".75"/>' +
+          '<path d="M14 24h44" stroke="currentColor" stroke-width="1.2" opacity=".5"/>' +
+          '<path d="M54 22v8" stroke="currentColor" stroke-width="1.6" opacity=".9"/>' +
+        '</g>' +
+      '</svg>' +
+      '<span id="wird-mushaf-txt" style="font-size:11.5px;opacity:.7"></span>';
+    host.insertBefore(box, host.firstChild);
+    function paint() {
+      var q = khatmaPlan();
+      var open = box.querySelector("#wird-mushaf-open");
+      var closed = box.querySelector("#wird-mushaf-closed");
+      var readEl = box.querySelector("#wird-mushaf-read");
+      var txt = box.querySelector("#wird-mushaf-txt");
+      if (!q) { box.style.display = "none"; return; }
+      box.style.display = "flex";
+      var f = q.frac;
+      if (readEl) {
+        var h = 2 + Math.round(f * 14);
+        readEl.setAttribute("d", "M10 34h22v-" + h + "H10z");
+      }
+      var done = f >= 0.999;
+      if (open) open.style.opacity = done ? "0" : "1";
+      if (closed) closed.style.opacity = done ? "1" : "0";
+      if (txt) txt.textContent = done ? "ختمت المصحف" : (q.read + " صفحة من " + q.total);
+    }
+    paint();
+    setInterval(paint, 3000);
+    window.addEventListener("storage", paint);
+  }
+
+  /* ---------- قوس السماء ومواقيت الصلاة ---------- */
+  function prayerTimes() {
+    var host = document.getElementById("view-prayer");
+    if (!host) return null;
+    var txt = (host.innerText || "");
+    var times = txt.match(/\b([0-2]?\d:[0-5]\d)\b/g);
+    if (!times || times.length < 5) return null;
+    var names = ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"];
+    var out = [];
+    for (var i = 0; i < Math.min(times.length, 6); i++) {
+      var parts = times[i].split(":");
+      out.push({ name: names[i] || ("صلاة " + (i + 1)), h: parseInt(parts[0], 10) % 24, m: parseInt(parts[1], 10) });
+    }
+    return out.length >= 5 ? out : null;
+  }
+  function mountSky() {
+    if (document.getElementById("wird-sky")) return;
+    var host = document.getElementById("view-prayer");
+    if (!host) return;
+    var box = document.createElement("div");
+    box.id = "wird-sky";
+    box.style.cssText = "margin:4px 2px 10px;user-select:none";
+    box.innerHTML =
+      '<svg viewBox="0 0 320 96" width="100%" height="86" aria-hidden="true" style="display:block;overflow:visible">' +
+        '<path id="wird-sky-arc" d="M12 84a148 74 0 0 1 296 0" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".28" stroke-dasharray="3 4"/>' +
+        '<g id="wird-sky-dots"></g>' +
+        '<g id="wird-sky-orb" style="transition:transform .6s ease"><circle r="8" fill="currentColor" opacity=".9"/></g>' +
+      '</svg>' +
+      '<div id="wird-sky-txt" style="font-size:11.5px;opacity:.7;text-align:center"></div>';
+    host.insertBefore(box, host.firstChild);
+    function paint() {
+      var ts = prayerTimes();
+      var dots = box.querySelector("#wird-sky-dots");
+      var orb = box.querySelector("#wird-sky-orb");
+      var txt = box.querySelector("#wird-sky-txt");
+      if (!ts) { box.style.display = "none"; return; }
+      box.style.display = "block";
+      var cx = 160, cy = 84, rx = 148, ry = 74;
+      function pos(frac) {
+        var a = Math.PI * (1 - Math.max(0, Math.min(1, frac)));
+        return { x: cx + rx * Math.cos(a), y: cy - ry * Math.sin(a) };
+      }
+      if (dots && !dots.__built) {
+        dots.__built = true;
+        dots.innerHTML = "";
+        ts.forEach(function (t, i) {
+          var f = ts.length > 1 ? i / (ts.length - 1) : 0.5;
+          var p2 = pos(f);
+          var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          c.setAttribute("cx", p2.x.toFixed(1));
+          c.setAttribute("cy", p2.y.toFixed(1));
+          c.setAttribute("r", "3");
+          c.setAttribute("fill", "currentColor");
+          c.setAttribute("opacity", "0.55");
+          c.setAttribute("id", "wird-sky-dot-" + i);
+          dots.appendChild(c);
+        });
+      }
+      var now = new Date();
+      var mins = now.getHours() * 60 + now.getMinutes();
+      function toMin(t) { return t.h * 60 + t.m; }
+      var fajr = toMin(ts[0]), isha = toMin(ts[ts.length - 1]);
+      var night = mins < fajr || mins > isha;
+      var frac;
+      if (!night) frac = (mins - fajr) / Math.max(1, isha - fajr);
+      else {
+        var span = (1440 - isha) + fajr;
+        var passed = mins > isha ? mins - isha : (1440 - isha) + mins;
+        frac = passed / Math.max(1, span);
+      }
+      var p3 = pos(frac);
+      if (orb) orb.setAttribute("transform", "translate(" + p3.x.toFixed(1) + "," + p3.y.toFixed(1) + ")");
+      var cur = -1;
+      for (var i = 0; i < ts.length; i++) { if (mins >= toMin(ts[i])) cur = i; }
+      if (dots) {
+        for (var j = 0; j < ts.length; j++) {
+          var d = dots.querySelector("#wird-sky-dot-" + j);
+          if (d) d.setAttribute("opacity", j === cur ? "1" : "0.45");
+        }
+      }
+      if (txt) {
+        var next = cur + 1 < ts.length ? ts[cur + 1] : ts[0];
+        var nm = String(next.h).padStart(2, "0") + ":" + String(next.m).padStart(2, "0");
+        txt.textContent = (night ? "الليل — القمر" : "النهار — الشمس") + " · الجاي " + next.name + " " + nm;
+      }
+    }
+    paint();
+    setInterval(paint, 60000);
+  }
+
+  setInterval(function () { mountMushaf(); mountSky(); }, 2000);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mountMushaf(); mountSky(); });
+  else { mountMushaf(); mountSky(); }
+
+  /* ---------- فانوس الورد اليومي ---------- */
+  function lanternPlan() {
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem("wird.state.v1") || "null"); } catch (e) { st = null; }
+    var today = new Date().toISOString().slice(0, 10);
+    var done = 0;
+    try { done = (st && st.stats && st.stats[today] && st.stats[today].dhikr) || 0; } catch (e) { done = 0; }
+    var ch = (st && st.adhkarCh) || 1;
+    var total = 0;
+    try {
+      var hisn = window.WIRD_HISN;
+      var chapters = hisn && hisn.chapters ? hisn.chapters : [];
+      var c = chapters.filter(function (x) { return String(x.n) === String(ch); })[0] || chapters[0];
+      if (c && c.items) c.items.forEach(function (it) { total += (it.repeat && it.repeat > 0 ? it.repeat : 1); });
+    } catch (e) {}
+    if (!total) total = 100;
+    return { done: Math.min(done, total), total: total, raw: done };
+  }
+  function mountLantern() {
+    if (document.getElementById("wird-lantern")) return;
+    var host = document.getElementById("view-status");
+    if (!host) return;
+    var box = document.createElement("div");
+    box.id = "wird-lantern";
+    box.setAttribute("role", "button");
+    box.setAttribute("tabindex", "0");
+    box.setAttribute("aria-label", "فانوس الورد — اضغط تعرف تقدّمك");
+    box.style.cssText = "display:flex;align-items:center;gap:10px;justify-content:flex-start;margin:6px 2px 10px;cursor:pointer;user-select:none";
+    box.innerHTML =
+      '<div style="position:relative;width:46px;height:66px;flex:0 0 auto">' +
+        '<svg viewBox="0 0 64 96" width="46" height="66" aria-hidden="true" style="display:block;overflow:visible">' +
+          '<defs><radialGradient id="wirdGlow" cx="50%" cy="52%" r="50%">' +
+            '<stop offset="0%" stop-color="#ffd27a" stop-opacity=".95"/>' +
+            '<stop offset="60%" stop-color="#f2a33c" stop-opacity=".55"/>' +
+            '<stop offset="100%" stop-color="#f2a33c" stop-opacity="0"/>' +
+          '</radialGradient></defs>' +
+          '<circle id="wird-lantern-halo" cx="32" cy="50" r="30" fill="url(#wirdGlow)" style="opacity:0;transition:opacity .5s ease"/>' +
+          '<path d="M24 10h16l-2 6H26z" fill="currentColor" opacity=".85"/>' +
+          '<path d="M32 4v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+          '<path d="M22 16h20l-3 6H25z" fill="currentColor" opacity=".7"/>' +
+          '<path d="M20 24h24l4 44H16z" fill="currentColor" opacity=".14" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<path id="wird-lantern-glass" d="M24 30h16l2.6 32H21.4z" fill="#f6b352" style="opacity:0;transition:opacity .5s ease"/>' +
+          '<path d="M32 24v52" stroke="currentColor" stroke-width="1" opacity=".35"/>' +
+          '<path d="M16 68h32l2 8H14z" fill="currentColor" opacity=".7"/>' +
+          '<path id="wird-lantern-flame" d="M32 40c3.6 4.4 5.4 7.6 5.4 10.6 0 3.4-2.4 6-5.4 6s-5.4-2.6-5.4-6c0-3 1.8-6.2 5.4-10.6z" fill="#ffcf6b" style="opacity:0;transform-origin:32px 52px;transition:opacity .5s ease,transform .5s ease"/>' +
+        '</svg>' +
+      '</div>' +
+      '<div style="min-width:0">' +
+        '<b id="wird-lantern-title" style="display:block;font-size:13px;font-weight:700">فانوس الورد</b>' +
+        '<span id="wird-lantern-sub" style="display:block;font-size:11.5px;opacity:.7;margin-top:2px"></span>' +
+      '</div>';
+    host.insertBefore(box, host.firstChild);
+    function paint() {
+      var p = lanternPlan();
+      var frac = p.total ? Math.min(1, p.done / p.total) : 0;
+      var glass = box.querySelector("#wird-lantern-glass");
+      var flame = box.querySelector("#wird-lantern-flame");
+      var halo = box.querySelector("#wird-lantern-halo");
+      var sub = box.querySelector("#wird-lantern-sub");
+      if (glass) glass.style.opacity = String(Math.round(frac * 100) / 100 * 0.92);
+      if (flame) {
+        flame.style.opacity = frac > 0 ? String(0.35 + frac * 0.65) : "0";
+        flame.style.transform = frac >= 1 ? "scale(1.06)" : "scale(1)";
+      }
+      if (halo) halo.style.opacity = String(frac * 0.75);
+      if (sub) {
+        if (!p.raw) sub.textContent = "لسه مفيش ورد النهارده — ابدأ بذكر واحد";
+        else if (p.done >= p.total) sub.textContent = "ورد النهارده كامل — نورت الفانوس";
+        else sub.textContent = "خلصت " + p.done + " من " + p.total + " — فاضل " + (p.total - p.done);
+      }
+      box.setAttribute("aria-label", sub ? sub.textContent : "فانوس الورد");
+      box.dataset.frac = String(frac);
+    }
+    paint();
+    box.addEventListener("click", function () {
+      var p = lanternPlan();
+      flash(!p.raw ? "لسه مفيش ورد النهارده" : (p.done >= p.total ? "ورد النهارده كامل" : "خلصت " + p.done + " من " + p.total + " — فاضل " + (p.total - p.done)));
+    });
+    setInterval(paint, 3000);
+    window.addEventListener("storage", paint);
+  }
+  setInterval(mountLantern, 2000);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountLantern);
+  else mountLantern();
+
   /* زر الرفع في نص الشريط السفلي */
   function ensureFab() {
     var nav = document.querySelector(".wird-nav");
