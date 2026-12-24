@@ -165,7 +165,12 @@
     ])
       .then(function (res) {
         var d = res[0], community = res[1] || [];
-        list = (d && d.videos ? d.videos : []).slice().sort(function (a, b) {
+        var now = new Date();
+        var todayIso = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
+        var dated = (d && d.videos ? d.videos : []).filter(function (v) {
+          return !v.date || String(v.date).slice(0, 10) <= todayIso;
+        });
+        list = dated.slice().sort(function (a, b) {
           var oa = (typeof a.order === "number" ? a.order : 0);
           var ob = (typeof b.order === "number" ? b.order : 0);
           if (ob !== oa) return ob - oa;
