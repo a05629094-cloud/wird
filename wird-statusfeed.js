@@ -1774,70 +1774,100 @@
     if (document.getElementById("wird-mushaf")) return;
     var host = document.getElementById("khatma-body");
     if (!host) return;
-    var p = khatmaPlan();
     var box = document.createElement("div");
     box.id = "wird-mushaf";
-    box.style.cssText = "display:flex;align-items:center;gap:9px;margin:6px 2px 8px;user-select:none";
+    box.style.cssText = "margin:8px 2px 10px;user-select:none;padding:12px 12px 10px;border:1px solid var(--line,#e6ded0);border-radius:16px;background:var(--surface,#fff);box-shadow:var(--shadow,0 8px 20px rgba(0,0,0,.06))";
     box.innerHTML =
-      '<svg viewBox="0 0 72 44" width="86" height="54" aria-hidden="true" style="flex:0 0 auto;display:block;overflow:visible">' +
-        '<path d="M6 36h60" stroke="currentColor" stroke-width="1.4" opacity=".35"/>' +
+      '<svg viewBox="0 0 240 140" width="100%" height="130" aria-hidden="true" style="display:block;overflow:visible">' +
+        '<defs><clipPath id="wird-mushaf-clip"><path d="M126 34c22-9 52-9 72 0v72c-20-9-50-9-72 0z"/></clipPath></defs>' +
         '<g id="wird-mushaf-open" style="transition:opacity .45s ease">' +
-          '<path id="wird-mushaf-read" d="M10 34h22v-2H10z" fill="currentColor" opacity=".8"/>' +
-          '<path d="M36 34h26v-2H36z" fill="currentColor" opacity=".28"/>' +
-          '<path d="M8 34c0-1.1.9-2 2-2h22v2H8z" fill="currentColor" opacity=".35"/>' +
-          '<path d="M36 34c0-1.1.9-2 2-2h22v2H36z" fill="currentColor" opacity=".18"/>' +
+          '<path d="M114 34c-22-9-52-9-72 0v72c20-9 50-9 72 0z" fill="var(--surface2,#f6f1e7)" stroke="var(--gold,#c9a227)" stroke-width="1.6"/>' +
+          '<path d="M126 34c22-9 52-9 72 0v72c-20-9-50-9-72 0z" fill="var(--surface2,#f6f1e7)" stroke="var(--gold,#c9a227)" stroke-width="1.6"/>' +
+          '<g clip-path="url(#wird-mushaf-clip)"><rect id="wird-mushaf-read" x="126" y="106" width="72" height="0" fill="var(--gold,#c9a227)" opacity=".26" style="transition:height .5s ease,y .5s ease"/></g>' +
+          '<path d="M120 30v80" stroke="var(--gold,#c9a227)" stroke-width="2" opacity=".45"/>' +
+          '<g stroke="currentColor" opacity=".2" stroke-width="1.6" stroke-linecap="round">' +
+            '<path d="M54 48h46M54 58h50M54 68h44M54 78h48M54 88h38"/>' +
+            '<path d="M140 48h46M140 58h50M140 68h44M140 78h48M140 88h38"/>' +
+          '</g>' +
         '</g>' +
         '<g id="wird-mushaf-closed" style="opacity:0;transition:opacity .45s ease">' +
-          '<rect x="14" y="18" width="44" height="16" rx="2.5" fill="currentColor" opacity=".75"/>' +
-          '<path d="M14 24h44" stroke="currentColor" stroke-width="1.2" opacity=".5"/>' +
-          '<path d="M54 22v8" stroke="currentColor" stroke-width="1.6" opacity=".9"/>' +
+          '<rect x="78" y="38" width="84" height="64" rx="5" fill="var(--surface2,#f6f1e7)" stroke="var(--gold,#c9a227)" stroke-width="1.8"/>' +
+          '<rect x="86" y="40" width="68" height="60" rx="4" fill="none" stroke="var(--gold,#c9a227)" stroke-width="1" opacity=".55"/>' +
+          '<path d="M120 38v20l-6-5-6 5V38" fill="var(--gold,#c9a227)" opacity=".85"/>' +
         '</g>' +
       '</svg>' +
-      '<span id="wird-mushaf-txt" style="font-size:11.5px;opacity:.7"></span>';
+      '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px">' +
+        '<span id="wird-mushaf-num" style="font-size:15px;font-weight:800"></span>' +
+        '<span id="wird-mushaf-txt" style="font-size:11.5px;opacity:.7"></span>' +
+      '</div>' +
+      '<div style="height:5px;border-radius:99px;background:var(--line,#e6ded0);overflow:hidden;margin-top:7px">' +
+        '<i id="wird-mushaf-bar" style="display:block;height:100%;width:0;border-radius:99px;background:var(--gold,#c9a227);transition:width .5s ease"></i>' +
+      '</div>';
     host.insertBefore(box, host.firstChild);
     function paint() {
       var q = khatmaPlan();
       var open = box.querySelector("#wird-mushaf-open");
       var closed = box.querySelector("#wird-mushaf-closed");
       var readEl = box.querySelector("#wird-mushaf-read");
+      var bar = box.querySelector("#wird-mushaf-bar");
+      var num = box.querySelector("#wird-mushaf-num");
       var txt = box.querySelector("#wird-mushaf-txt");
       if (!q) { box.style.display = "none"; return; }
-      box.style.display = "flex";
-      var f = q.frac;
+      box.style.display = "block";
+      var f = Math.max(0, Math.min(1, q.frac));
       if (readEl) {
-        var h = 2 + Math.round(f * 14);
-        readEl.setAttribute("d", "M10 34h22v-" + h + "H10z");
+        var h = f * 72;
+        readEl.setAttribute("height", h.toFixed(1));
+        readEl.setAttribute("y", (106 - h).toFixed(1));
       }
       var done = f >= 0.999;
       if (open) open.style.opacity = done ? "0" : "1";
       if (closed) closed.style.opacity = done ? "1" : "0";
-      if (txt) txt.textContent = done ? "ختمت المصحف" : (q.read + " صفحة من " + q.total);
+      if (bar) bar.style.width = Math.round(f * 100) + "%";
+      if (num) num.textContent = done ? "\u062e\u062a\u0645\u062a \u0627\u0644\u0645\u0635\u062d\u0641" : (q.read + " / " + q.total);
+      if (txt) txt.textContent = done ? "\u0627\u0644\u0644\u0647\u0645 \u062a\u0642\u0628\u0644" : "\u0635\u0641\u062d\u0629 \u0645\u0646 \u0627\u0644\u062e\u062a\u0645\u0629";
     }
     paint();
     setInterval(paint, 3000);
     window.addEventListener("storage", paint);
   }
-
   /* ---------- قوس السماء ومواقيت الصلاة ---------- */
   function prayerTimes() {
     var host = document.getElementById("view-prayer");
     if (!host) return null;
-    var names = ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"];
-    var lines = String(host.innerText || "").split("\n");
-    var out = [];
-    for (var i = 0; i < lines.length && out.length < names.length; i++) {
-      var line = lines[i];
-      var which = -1;
-      for (var k = 0; k < names.length; k++) { if (line.indexOf(names[k]) >= 0) { which = k; break; } }
-      if (which < 0) continue;
-      var m = line.match(/([0-2]?\d:[0-5]\d)\s*([\u0635\u0645])?/);
-      if (!m) continue;
-      var parts = m[1].split(":");
-      var h = parseInt(parts[0], 10), mi = parseInt(parts[1], 10);
-      var pm = m[2] === "\u0645";
+    var names = ["\u0627\u0644\u0641\u062c\u0631", "\u0627\u0644\u0634\u0631\u0648\u0642", "\u0627\u0644\u0638\u0647\u0631", "\u0627\u0644\u0639\u0635\u0631", "\u0627\u0644\u0645\u063a\u0631\u0628", "\u0627\u0644\u0639\u0634\u0627\u0621"];
+    function toH24(str) {
+      var m = String(str || "").match(/([0-2]?\d):([0-5]\d)\s*([\u0635\u0645])?/);
+      if (!m) return null;
+      var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+      var pm = m[3] === "\u0645";
       if (pm && h < 12) h += 12;
       if (!pm && h === 12) h = 0;
-      out.push({ name: names[which], h: h, m: mi });
+      return { h: h, m: mi };
+    }
+    var out = [];
+    var rows = host.querySelectorAll(".wird-ptimes li");
+    for (var i = 0; i < rows.length; i++) {
+      var nm = rows[i].querySelector(".pt-name");
+      var tm = rows[i].querySelector(".pt-time");
+      var label = nm ? String(nm.textContent || "").trim() : "";
+      var idx = names.indexOf(label);
+      if (idx < 0) continue;
+      var v = toH24(tm ? tm.textContent : "");
+      if (!v) continue;
+      out.push({ name: names[idx], h: v.h, m: v.m });
+    }
+    if (out.length >= 5) return out;
+    /* لو الجدول اتغير: الاسم في سطر والوقت في اللي بعده */
+    var lines = String(host.innerText || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+    out = [];
+    for (var j = 0; j < lines.length; j++) {
+      var w = names.indexOf(lines[j]);
+      if (w < 0) continue;
+      for (var k = j + 1; k < lines.length && k <= j + 3; k++) {
+        var v2 = toH24(lines[k]);
+        if (v2) { out.push({ name: names[w], h: v2.h, m: v2.m }); break; }
+      }
     }
     return out.length >= 5 ? out : null;
   }
