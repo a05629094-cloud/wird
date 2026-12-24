@@ -3884,6 +3884,13 @@ function initApp(root, options) {
       '<div class="ch-inrow"><input id="ch-in" type="text" placeholder="الصق كود صاحبك هنا" aria-label="كود صاحبك" />' +
       '<button type="button" data-act="ch-compare">قارن</button></div>' +
       '<div class="ch-res" id="ch-res"></div></div>';
+    h += '<div class="wird-more-sec"><div class="wird-more-h">صفحات الموقع</div>' +
+      '<div class="wird-chips">' +
+      '<a class="wird-chip" style="display:inline-block;text-decoration:none;padding:8px 13px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink)" href="./guides">أدلة الورد</a>' +
+      '<a class="wird-chip" style="display:inline-block;text-decoration:none;padding:8px 13px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink)" href="./about">عن وِرد</a>' +
+      '<a class="wird-chip" style="display:inline-block;text-decoration:none;padding:8px 13px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink)" href="./faq">أسئلة شائعة</a>' +
+      '<a class="wird-chip" style="display:inline-block;text-decoration:none;padding:8px 13px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink)" href="./contact">اتصل بنا</a>' +
+      '</div></div>';
     return h;
   }
   function paintExtras2() { paintReview(); paintVoice(); }
