@@ -331,17 +331,17 @@
     }
 
     /* نزّل الكل */
-    var dl = el("div", "wmf-dl");
+    var dlRow = el("div", "wmf-dl");
     var dlBtn = el("button", "", "نزّل الكل");
     dlBtn.type = "button";
     var bar = el("div", "bar");
     var fill = el("i", "");
     bar.appendChild(fill);
     var dtx = el("div", "", "");
-    dl.appendChild(dlBtn);
-    dl.appendChild(bar);
-    dl.appendChild(dtx);
-    wrap.appendChild(dl);
+    dlRow.appendChild(dlBtn);
+    dlRow.appendChild(bar);
+    dlRow.appendChild(dtx);
+    wrap.appendChild(dlRow);
 
     /* قائمة السور */
     var list = el("div", "wmf-list");
