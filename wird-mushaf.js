@@ -182,6 +182,7 @@
     curS = s;
     pendingSeek = startAt > 1 ? startAt : 0;
     triedCache = false;
+    saveAt = 0;
     if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} objUrl = null; }
     paintNow();
     markRows();
@@ -399,69 +400,64 @@
       }
       refs.seeking = false;
     });
-    dl.btn = dlBtn; dl.dtx = dtx; dl.fill = fill;
+    dl.btn = dlBtn; dl.dtx = dtx; dl.bar = bar; dl.fill = fill;
+    bar.style.display = dl.done ? "" : "none";
     dlBtn.addEventListener("click", dlClick);
-    if (dl.running) dlBtn.textContent = "إيقاف التنزيل";
+    if (dl.running) { dlBtn.textContent = "إيقاف التنزيل"; bar.style.display = ""; }
+    else if (dl.done) dlPaint((dl.done / 114) * 100, arNum(dl.done) + " من " + arNum(114) + " متاح أوفلاين");
 
     paintNow();
     if (audio && !audio.paused) paintNow();
   }
 
   /* ---------- تنزيل الكل ---------- */
-  var dl = { running: false, stop: false, btn: null, dtx: null, fill: null, done: 0 };
+  var dl = { running: false, stop: false, btn: null, dtx: null, bar: null, fill: null, done: 0 };
 
-  function dlClick() {
-    if (dl.running) { dl.stop = true; if (dl.btn) dl.btn.textContent = "بيوقف…"; return; }
-    startDownload();
+  function dlPaint(pct, text) {
+    if (dl.fill) dl.fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    if (dl.dtx) dl.dtx.textContent = text || "";
   }
 
   function dlIdle() {
     dl.running = false;
-    if (dl.btn) { dl.btn.textContent = "نزّل الكل"; dl.btn.disabled = false; }
+    if (dl.btn) dl.btn.textContent = "نزّل الكل";
+    if (dl.bar) dl.bar.style.display = dl.done ? "" : "none";
   }
 
-  function startDownload() {
+  async function startDownload() {
     if (!hasCache()) { toastMsg("المتصفح دا مش بيدعم التنزيل أوفلاين"); return; }
-    if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     dl.running = true; dl.stop = false; dl.done = 0;
     if (dl.btn) dl.btn.textContent = "إيقاف التنزيل";
-
-    caches.open(CACHE_NAME).then(function (cache) {
-      var s = 1;
-      function step() {
-        if (dl.stop) {
-          dlIdle();
-          if (dl.dtx) dl.dtx.textContent = "وقفت عند " + arNum(dl.done) + " / " + arNum(114);
-          return;
-        }
-        if (s > 114) {
-          dlIdle();
-          if (dl.fill) dl.fill.style.width = "100%";
-          if (dl.dtx) dl.dtx.textContent = "خلاص — المصحف كله على الجهاز";
-          toastMsg("تم تنزيل المصحف كامل — يشتغل من غير إنترنت");
-          return;
-        }
-        var u = url(s);
-        cache.match(u).then(function (hit) {
-          if (hit) return null;
-          return fetch(u).then(function (r) {
-            if (!r.ok) throw new Error("http " + r.status);
-            return cache.put(u, r.clone());
-          });
-        }).catch(function () {}).then(function () {
-          dl.done = Math.min(s, 114);
-          s++;
-          var pct = Math.round((dl.done / 114) * 100);
-          if (dl.fill) dl.fill.style.width = pct + "%";
-          if (dl.dtx) dl.dtx.textContent = "بيتنزّل: " + arNum(dl.done) + " / " + arNum(114) + " — " + arNum(pct) + "٪";
-          step();
-        });
+    if (dl.bar) dl.bar.style.display = "";
+    var cache;
+    try { cache = await caches.open(CACHE_NAME); }
+    catch (e) { dlIdle(); toastMsg("مش قادر أفتح مساحة تنزيل على الجهاز"); return; }
+    for (var s = 1; s <= 114; s++) {
+      if (dl.stop) {
+        dlIdle();
+        dlPaint((dl.done / 114) * 100, "وقفت عند " + arNum(dl.done) + " من " + arNum(114));
+        return;
       }
-      step();
-    }).catch(function () {
-      dlIdle();
-      toastMsg("التنزيل ما كملش — يمكن المساحة مش كفاية");
-    });
+      try {
+        var hit = await cache.match(url(s));
+        if (!hit) {
+          var r = await fetch(url(s));
+          if (!r || !r.ok) throw new Error("http");
+          await cache.put(url(s), r.clone());
+        }
+      } catch (e) {}
+      dl.done = s;
+      dlPaint((s / 114) * 100, "بيتنزّل: " + arNum(s) + " من " + arNum(114) + " — " + arNum(Math.round((s / 114) * 100)) + "٪");
+    }
+    dlIdle();
+    dlPaint(100, "خلاص — المصحف كله على الجهاز");
+    toastMsg("تم تنزيل المصحف كامل — يشتغل من غير إنترنت");
+  }
+
+  function dlClick() {
+    if (dl.running) { dl.stop = true; if (dl.btn) dl.btn.textContent = "بيوقف…"; return; }
+    startDownload();
   }
 
   /* ---------- الزرار في تاب المصحف ---------- */
